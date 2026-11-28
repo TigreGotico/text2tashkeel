@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.0a2](https://github.com/TigreGotico/text2tashkeel/tree/1.1.0a2) (2026-11-28)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/1.1.0a1...1.1.0a2)
+
+**Merged pull requests:**
+
+- ci: add the informational docs standard check [\#38](https://github.com/TigreGotico/text2tashkeel/pull/38) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.1.0a1](https://github.com/TigreGotico/text2tashkeel/tree/1.1.0a1) (2026-11-27)
 
 [Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/1.0.0a8...1.1.0a1)
