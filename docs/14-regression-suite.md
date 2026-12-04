@@ -25,16 +25,16 @@
 
 The file name ends with a digest of the model files, so two revisions of one model do not write the same file.
 
-The scorer removes each combining mark from the sentence, Quranic signs included, and gives the bare text to the model. On Linux the run uses one CPU, so the times of two models compare.
+The scorer removes each combining mark from the sentence, Quranic signs included, and gives the bare text to the model. The run sets `TT_ORT_THREADS=1`, so each ONNX model has one onnxruntime thread. On Linux the main thread also stays on one CPU. With `--limit N` the file name has `first N` after the set name.
 
 ## How a letter is scored
 
-- Only Arabic letters count. Digits, Latin text and punctuation do not.
+- Only Arabic letters in U+0600 to U+06FF count. Digits, Latin text, punctuation and presentation forms do not.
 - The marks are fathatan, dammatan, kasratan, fatha, damma, kasra, shadda and sukun. A letter is correct when its marks equal the gold marks. The order of shadda and vowel does not matter.
 - A gold letter with no mark is correct only when the model gives it no mark.
 - The dagger alef is not a mark here. `gold_dagger`, `pred_dagger` and `dagger_hit` count it.
-- A hamza that the model puts on an alef, waw or ya is not an error. `letter_changed` counts these letters.
-- When the model returns other letters than the gold sentence has, each letter and word of the sentence is an error in each metric, and `misaligned` counts the sentence. The line that `run` prints gives this count and its share.
+- The forms of alef with hamza or madda are the same letter as the bare alef, and waw and ya with hamza are the same as waw and ya. A model that adds, removes or changes a hamza makes no error. `letter_changed` counts these letters.
+- When the model returns other letters or other word limits than the gold sentence has, each letter and word of the sentence is an error in each metric, and `misaligned` counts the sentence. The line that `run` prints gives this count and its share.
 - When the model raises an exception, each letter and word of the sentence is an error, and `crashed` counts the sentence.
 
 ## The metrics
@@ -45,7 +45,7 @@ The scorer removes each combining mark from the sentence, Quranic signs included
 | `der_sukun_free` | `der` where a sukun and no mark are the same. Sets differ in where they write the sukun. |
 | `der_no_case_ending` | The same without the last letter of each word. |
 | `der_marked` | The same on the letters that have a gold mark. Use it when the set is only partly vowelled. |
-| `der_aligned` | `der` on the sentences that are not `misaligned` or `crashed`. `der` includes them, so the two values show how much of the error comes from changed text. It has no interval. |
+| `der_aligned` | `der` on the sentences that are not `misaligned` or `crashed`. `der` includes them, so the two values show how much of the error comes from changed text. It has no interval, and it is `null` when no sentence is aligned. |
 | `wer` | Words with one or more wrong letters, divided by all words. |
 | `wer_no_case_ending` | The same without the last letter of each word. |
 
@@ -59,7 +59,7 @@ Each metric has a `value` and a `ci95`: the 2.5 and 97.5 percentiles of 1,000 bo
 | `model` | Name, and each model file with its size and sha256. |
 | `text2tashkeel` | The package version. |
 | `counts` | The totals of each column. |
-| `speed` | The box label from the environment variable `BENCH_BOX` and the CPU model, the number of threads in the process, then the median and 90th percentile of the time for one sentence in milliseconds, and letters for each second. |
+| `speed` | The box label from the environment variable `BENCH_BOX` and the CPU model, `onnxruntime_threads`, the number of threads in the process (`process_threads`), then the median and 90th percentile of the time for one sentence in milliseconds, and letters for each second. |
 | `columns`, `sentences` | The counts of each sentence, for a paired comparison. |
 
 `compare` gives, for each metric, the difference of the second file from the first with a paired bootstrap interval. It also gives an exact McNemar test on the sentences that only one of the two models got fully correct.

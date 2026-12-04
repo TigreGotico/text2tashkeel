@@ -1,6 +1,7 @@
 """benchmarks/suite.py: each expected count is worked out by hand from the two strings."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -47,6 +48,15 @@ def test_text_that_is_not_arabic_is_not_scored():
 def test_the_dagger_alef_has_its_own_counts():
     _some(suite.score("هَذَا", "هَٰذَا"), err=0, gold_dagger=1, pred_dagger=0, dagger_hit=0)
     _some(suite.score("هَٰذَا", "هَٰذَا"), err=0, gold_dagger=1, pred_dagger=1, dagger_hit=1)
+    _some(suite.score("هَذَٰا", "هَٰذَا"), err=0, gold_dagger=1, pred_dagger=1, dagger_hit=0)
+
+
+def test_a_mark_after_a_character_that_is_no_letter_belongs_to_no_letter():
+    _some(suite.score("كَ1َتَ", "كَ1تَ"), letters=2, err=0)
+
+
+def test_another_spacing_is_misaligned():
+    _some(suite.score("فِي الْبَيْتِ", "فِي الْ بَيْتِ"), misaligned=1, word_err=3)
 
 
 def test_a_restored_hamza_is_a_changed_letter_and_no_mark_error():
@@ -57,7 +67,7 @@ def test_a_restored_hamza_is_a_changed_letter_and_no_mark_error():
 
 def test_other_letters_make_each_letter_and_word_an_error():
     _some(suite.score("ذَهَبَ الْمَدْرَسَةُ", "ذَهَبَ الْمَدْرَسَهُ"),
-          letters=10, err=10, sukun_free_err=10, core_err=8, words=2, word_err=2, word_core_err=2, misaligned=1, crashed=0)
+          letters=10, err=10, sukun_free_err=10, core_err=8, marked=9, marked_err=9, words=2, word_err=2, word_core_err=2, misaligned=1, crashed=0)
 
 
 def test_a_model_that_raised_is_crashed_and_all_wrong():
@@ -91,6 +101,18 @@ def test_compare_counts_the_sentences_only_one_model_got_wrong():
     out = suite.compare(a, b)
     assert out["mcnemar"] == {"only_a_wrong": 2, "only_b_wrong": 1, "p": 1.0}
     assert out["der"]["difference"] == pytest.approx(3 / 40 - 3 / 40)
+
+
+def test_compare_gives_the_second_file_minus_the_first_and_leaves_out_sentences_both_got_wrong():
+    a = {"set": {"name": "s"}, "model": {"name": "a"}, "sentences": _rows((10, 1), (10, 1), (10, 0), (10, 0))}
+    b = {"set": {"name": "s"}, "model": {"name": "b"}, "sentences": _rows((10, 4), (10, 0), (10, 0), (10, 5))}
+    out = suite.compare(a, b)
+    assert out["der"]["difference"] == pytest.approx(9 / 40 - 2 / 40)
+    assert out["der"]["ci95"][0] <= out["der"]["difference"] <= out["der"]["ci95"][1]
+    assert out["mcnemar"] == {"only_a_wrong": 1, "only_b_wrong": 1, "p": 1.0}
+    assert suite.compare(a, a)["der"] == {"difference": 0.0, "ci95": [0.0, 0.0]}
+    with pytest.raises(ValueError, match="no sentence"):
+        suite.compare({**a, "sentences": []}, {**b, "sentences": []})
     with pytest.raises(ValueError, match="different sets"):
         suite.compare(a, {**b, "set": {"name": "t"}})
 
@@ -116,6 +138,33 @@ def test_der_on_aligned_sentences_leaves_out_broken_sentences():
     out = suite.summarize(rows)
     assert out["der"]["value"] == pytest.approx(13 / 40)
     assert out["der_aligned"] == pytest.approx(3 / 30)
+    rows[0][suite.COUNTS.index("crashed")] = 1
+    assert suite.summarize(rows)["der_aligned"] == pytest.approx(2 / 20)
+    rows[2][suite.COUNTS.index("misaligned")] = 1
+    assert suite.summarize(rows)["der_aligned"] is None
+
+
+def test_run_builds_the_model_with_one_onnxruntime_thread_on_one_cpu_and_restores_both(tmp_path, monkeypatch):
+    from text2tashkeel import _models
+
+    monkeypatch.setenv("TT_ORT_THREADS", "7")
+    gold = tmp_path / "set.txt"
+    gold.write_text("كَتَبَ\n", "utf-8")
+    seen = []
+    real = _models._session
+
+    def session(path, providers):
+        seen.append((os.environ["TT_ORT_THREADS"], len(os.sched_getaffinity(0))))
+        return real(path, providers)
+
+    monkeypatch.setattr(_models, "_session", session)
+    cpus = os.sched_getaffinity(0)
+    for _ in range(2):   # the second run must build the model again and name its files again
+        result = suite.run("tiny", str(gold), "rawi-v2-int8+rawi-int8")
+        assert len(result["model"]["files"]) == 4
+    assert seen and set(seen) == {("1", 1)}
+    assert os.environ["TT_ORT_THREADS"] == "7" and os.sched_getaffinity(0) == cpus
+    assert result["speed"]["onnxruntime_threads"] == 1 and result["speed"]["one_cpu"]
 
 
 def test_run_scores_the_bundled_default_model_and_names_its_files(tmp_path, monkeypatch):
