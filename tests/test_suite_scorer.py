@@ -145,6 +145,7 @@ def test_der_on_aligned_sentences_leaves_out_broken_sentences():
     assert suite.summarize(rows)["der_aligned"] is None
 
 
+@pytest.mark.skipif(not hasattr(os, "sched_getaffinity"), reason="CPU affinity is a Linux call")
 def test_run_builds_the_model_with_one_onnxruntime_thread_on_one_cpu_and_restores_both(tmp_path, monkeypatch):
     from text2tashkeel import _models
 
@@ -182,6 +183,7 @@ def test_run_scores_the_bundled_default_model_and_names_its_files(tmp_path, monk
     assert result["speed"]["median_ms"] > 0
     assert result["speed"]["box"] == "unnamed" and result["speed"]["cpu"]
     assert result["der_aligned"] == result["der"]["value"]
+    assert sum(result["confusion"]["all"].values()) == 18 + 3
     json.dumps(result)
 
 
@@ -244,3 +246,17 @@ def test_each_listed_set_has_a_pinned_url_and_a_sha256():
     for name, s in sets.SETS.items():
         assert len(s.sha256) == 64 and s.sentences > 0 and s.in_rawi_training in ("no", "partly", "yes"), name
     assert [s.any_reference for s in sets.SETS.values()].count(True) == 1
+
+
+def test_the_confusion_counts_gold_mark_then_predicted_mark_for_each_aligned_letter():
+    from collections import Counter
+
+    confusion = {"all": Counter(), "alef_before_lam": Counter()}
+    suite.score("اَلْبَيْتُ مِنْ", "الْبَيْتِ مِن", confusion=confusion)
+    assert confusion["all"] == {"none > fatha": 1, "sukun > sukun": 2, "fatha > fatha": 1, "kasra > damma": 1,
+                                "kasra > kasra": 1, "none > sukun": 1}
+    assert confusion["alef_before_lam"] == {"none > fatha": 1}
+    suite.score("كتب", "كَتَبَ", confusion=confusion)                     # aligned: three more letters
+    suite.score("كتبت", "كَتَبَ", confusion=confusion)                    # other letters: no count
+    assert sum(confusion["all"].values()) == 7 + 3
+    assert suite._label("\u0651\u064e") == "shadda+fatha" and suite._label("") == "none"

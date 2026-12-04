@@ -17,6 +17,7 @@ import platform
 import statistics
 import time
 import unicodedata
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -26,6 +27,8 @@ SHADDA = "ّ"
 SUKUN = "ْ"
 DAGGER = "ٰ"
 HAMZA_FOLD = str.maketrans("أإآٱؤئ", "ااااوي")
+MARK_NAMES = dict(zip(sorted(MARKS), ("fathatan", "dammatan", "kasratan", "fatha", "damma", "kasra",
+                                       "shadda", "sukun")))
 COUNTS = ("letters", "err", "sukun_free_err", "core_letters", "core_err", "marked", "marked_err",
           "words", "word_err", "word_core_err", "gold_dagger", "pred_dagger", "dagger_hit",
           "letter_changed", "misaligned", "crashed")
@@ -45,6 +48,10 @@ def strip_marks(text: str) -> str:
 def bare_input(gold: str, any_reference: bool) -> str:
     """*gold* with the first form of each `form/form/...` word."""
     return " ".join(w.split("/")[0] for w in gold.split()) if any_reference else gold
+
+
+def _label(marks: str) -> str:
+    return "+".join(MARK_NAMES[m] for m in marks) or "none"
 
 
 def _is_letter(c: str) -> bool:
@@ -74,11 +81,13 @@ def _words(text: str) -> list[list[tuple[str, str, bool]]]:
     return [w for w in map(_word, unicodedata.normalize("NFC", text).split()) if w]
 
 
-def score(pred: str | None, gold: str, any_reference: bool = False) -> dict[str, int]:
+def score(pred: str | None, gold: str, any_reference: bool = False,
+          confusion: dict[str, Counter] | None = None) -> dict[str, int]:
     """Counts for one sentence. *pred* is None when the model raised.
 
     With *any_reference* a gold word can be `form/form/...`: the totals come from the
     first form, and the errors from the form with the fewest errors.
+    *confusion* gets one count for each letter of an aligned sentence: see `MARK_NAMES`.
 
     A letter is correct when its marks equal the gold marks. The dagger alef and a
     hamza on an alef, waw or ya are not marks here: they have their own counts. When the
@@ -111,6 +120,11 @@ def score(pred: str | None, gold: str, any_reference: bool = False) -> dict[str,
         gw = min(same_word, key=lambda gw: sum(pm != gm for (_, pm, _), (_, gm, _) in zip(pw, gw)))
         wrong = [pm != gm for (_, pm, _), (_, gm, _) in zip(pw, gw)]
         n["err"] += sum(wrong)
+        if confusion is not None:
+            pairs = [f"{_label(gm)} > {_label(pm)}" for (_, pm, _), (_, gm, _) in zip(pw, gw)]
+            confusion["all"].update(pairs)
+            if len(gw) > 1 and gw[0][0].translate(HAMZA_FOLD) == "ا" and gw[1][0] == "ل":
+                confusion["alef_before_lam"][pairs[0]] += 1
         n["sukun_free_err"] += sum(pm.replace(SUKUN, "") != gm.replace(SUKUN, "")
                                    for (_, pm, _), (_, gm, _) in zip(pw, gw))
         n["core_err"] += sum(wrong[:-1])
@@ -236,6 +250,7 @@ def run(set_name: str, set_path: str | None, model_name: str, limit: int = 0) ->
     if cpus:   # before the model loads, so that its runtime sizes its thread pool for one CPU
         os.sched_setaffinity(0, {min(cpus)})
     rows, ms = [], []
+    confusion = {"all": Counter(), "alef_before_lam": Counter()}
     ort_threads = os.environ.get("TT_ORT_THREADS")
     os.environ["TT_ORT_THREADS"] = "1"
     try:
@@ -250,7 +265,7 @@ def run(set_name: str, set_path: str | None, model_name: str, limit: int = 0) ->
             except Exception:   # noqa: BLE001  a model that raises on a sentence is a result, not a stop
                 pred = None
             ms.append((time.perf_counter() - start) * 1000)
-            counts = score(pred, sentence, any_reference)
+            counts = score(pred, sentence, any_reference, confusion)
             rows.append([counts[k] for k in COUNTS])
     finally:
         if cpus:
@@ -269,6 +284,7 @@ def run(set_name: str, set_path: str | None, model_name: str, limit: int = 0) ->
         "speed": {"box": os.environ.get("BENCH_BOX", "unnamed"), "cpu": _cpu_model(), "one_cpu": bool(cpus), "onnxruntime_threads": 1, "process_threads": threads, "median_ms": statistics.median(ms) if ms else 0.0,
                   "p90_ms": float(np.percentile(ms, 90)) if ms else 0.0,
                   "letters_per_second": sum(r[0] for r in rows) / (sum(ms) / 1000) if ms else 0.0},
+        "confusion": {k: dict(v.most_common()) for k, v in confusion.items()},
         "columns": list(COUNTS),
         "sentences": rows,
     }

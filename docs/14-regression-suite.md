@@ -25,7 +25,7 @@
 
 The file name ends with a digest of the model files, so two revisions of one model do not write the same file.
 
-The scorer removes each combining mark from the sentence, Quranic signs included, and gives the bare text to the model. The run sets `TT_ORT_THREADS=1`, so each ONNX model has one onnxruntime thread. On Linux the main thread also stays on one CPU. With `--limit N` the file name has `first N` after the set name.
+The scorer removes each combining mark from the sentence, Quranic signs included, and gives the bare text to the model. The run sets `TT_ORT_THREADS=1`, so each ONNX model has one onnxruntime thread. On Linux the main thread also stays on one CPU. With `--limit N` the file name has `__firstN` after the set name.
 
 ## The listed sets
 
@@ -80,6 +80,7 @@ Each metric has a `value` and a `ci95`: the 2.5 and 97.5 percentiles of 1,000 bo
 | `text2tashkeel` | The package version. |
 | `counts` | The totals of each column. |
 | `speed` | The box label from the environment variable `BENCH_BOX` and the CPU model, `onnxruntime_threads`, the number of threads in the process (`process_threads`), then the median and 90th percentile of the time for one sentence in milliseconds, and letters for each second. |
+| `confusion` | For each letter of an aligned sentence, one count under `gold marks > predicted marks`, for example `none > sukun`. `all` holds each letter. `alef_before_lam` holds the alef at the start of a word before a lam, where sets differ on the fatha of the article. |
 | `columns`, `sentences` | The counts of each sentence, for a paired comparison. |
 
 `compare` gives, for each metric, the difference of the second file from the first with a paired bootstrap interval. It also gives an exact McNemar test on the sentences that only one of the two models got fully correct.
