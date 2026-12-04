@@ -7,9 +7,9 @@ is in `data/`, with its notice.
 from __future__ import annotations
 
 import hashlib
+import json
 import urllib.request
 from collections.abc import Callable
-import json
 from dataclasses import dataclass
 from pathlib import Path
 
