@@ -29,7 +29,7 @@ The scorer removes each combining mark from the sentence, Quranic signs included
 
 ## The listed sets
 
-`--set` also takes the name of a set from `benchmarks/sets.py`, with no file. The scorer downloads the set from its source at a pinned commit or address, checks the sha256, and keeps the file in the text2tashkeel cache. Only the ClArTTS test text is in the repository (`benchmarks/data/`, with its notice), because its licence permits a copy.
+`--set` also takes the name of a set from `benchmarks/sets.py`, with no file. The scorer downloads the set from its source at a pinned commit or address, checks the sha256 (for the Tanzil file, the sha256 of the verses, because its notice carries the year of the download), and keeps the file in the text2tashkeel cache. Only the ClArTTS test text is in the repository (`benchmarks/data/`, with its notice), because its licence permits a copy.
 
 | Name | Source | Sentences | Licence | In the rawi training corpus |
 | :--- | :--- | ---: | :--- | :--- |
@@ -86,7 +86,7 @@ Each metric has a `value` and a `ci95`: the 2.5 and 97.5 percentiles of 1,000 bo
 | `text2tashkeel` | The package version. |
 | `counts` | The totals of each column. |
 | `speed` | The box label from the environment variable `BENCH_BOX` and the CPU model, `onnxruntime_threads`, the number of threads in the process (`process_threads`), then the median and 90th percentile of the time for one sentence in milliseconds, and letters for each second. |
-| `confusion` | For each letter of an aligned sentence, one count under `gold marks > predicted marks`, for example `none > sukun`. `all` holds each letter. `alef_before_lam` holds the alef at the start of a word before a lam, where sets differ on the fatha of the article. |
+| `confusion` | For each letter of an aligned sentence, one count under `gold marks > predicted marks`, for example `none > sukun`. `all` holds each letter. `alef_before_lam` holds the bare alef at the start of a word before a lam, where sets differ on the fatha of the article. |
 | `columns`, `sentences` | The counts of each sentence, for a paired comparison. |
 
 `compare` gives, for each metric, the difference of the second file from the first with a paired bootstrap interval. It also gives an exact McNemar test on the sentences that only one of the two models got fully correct.

@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import math
 import os
 import platform
 import statistics
+import sys
 import time
 import unicodedata
 from collections import Counter
@@ -123,7 +125,7 @@ def score(pred: str | None, gold: str, any_reference: bool = False,
         if confusion is not None:
             pairs = [f"{_label(gm)} > {_label(pm)}" for (_, pm, _), (_, gm, _) in zip(pw, gw)]
             confusion["all"].update(pairs)
-            if len(gw) > 1 and gw[0][0].translate(HAMZA_FOLD) == "ا" and gw[1][0] == "ل":
+            if len(gw) > 1 and gw[0][0] == "ا" and gw[1][0] == "ل":
                 confusion["alef_before_lam"][pairs[0]] += 1
         n["sukun_free_err"] += sum(pm.replace(SUKUN, "") != gm.replace(SUKUN, "")
                                    for (_, pm, _), (_, gm, _) in zip(pw, gw))
@@ -195,6 +197,16 @@ def _sha256(path: str | Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def load_sets():
+    """The module benchmarks/sets.py, also when this file is not the script that runs."""
+    name = "text2tashkeel_benchmark_sets"
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name("sets.py"))
+        sys.modules[name] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sys.modules[name])
+    return sys.modules[name]
+
+
 def _cpu_model() -> str:
     info = Path("/proc/cpuinfo")
     if info.exists():
@@ -239,9 +251,7 @@ def run(set_name: str, set_path: str | None, model_name: str, limit: int = 0) ->
         about = {"sha256": _sha256(set_path)}
         any_reference = False
     else:
-        import sets
-
-        known, gold = sets.load(set_name)
+        known, gold = load_sets().load(set_name)
         about = {"sha256": known.sha256, "url": known.url, "licence": known.licence,
                  "in_rawi_training": known.in_rawi_training}
         any_reference = known.any_reference

@@ -2,7 +2,6 @@
 import importlib.util
 import json
 import os
-import sys
 from pathlib import Path
 
 import pytest
@@ -196,9 +195,7 @@ def test_with_any_reference_the_closest_form_of_a_gold_word_counts():
 
 
 def _sets():
-    sys.path.insert(0, str(Path(suite.__file__).parent))
-    import sets
-    return sets
+    return suite.load_sets()
 
 
 def test_the_set_readers_drop_headings_blank_lines_and_verse_numbers():
@@ -247,6 +244,75 @@ def test_each_listed_set_has_a_pinned_url_and_a_sha256():
     for name, s in sets.SETS.items():
         assert len(s.sha256) == 64 and s.sentences > 0 and s.in_rawi_training in ("no", "partly", "yes"), name
     assert [s.any_reference for s in sets.SETS.values()].count(True) == 1
+    with pytest.raises(ValueError, match="no set 'nosuch'; the sets are catt-gt"):
+        sets.load("nosuch")
+
+
+def test_load_from_eight_threads_gives_each_caller_the_whole_set(tmp_path, monkeypatch):
+    import hashlib
+    import io
+    from concurrent.futures import ThreadPoolExecutor
+
+    sets = _sets()
+    data = ("كَتَبَ\n" * 400000).encode()
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    monkeypatch.setattr(sets.urllib.request, "urlopen", lambda request, timeout: io.BytesIO(data))
+    monkeypatch.setitem(sets.SETS, "big", sets.RegressionSet(
+        "https://example.org/big.txt", hashlib.sha256(data).hexdigest(), sets._lines, 400000, "x", "no"))
+    with ThreadPoolExecutor(8) as pool:
+        assert list(pool.map(lambda _: len(sets.load("big")[1]), range(8))) == [400000] * 8
+    assert [p.name for p in (tmp_path / "text2tashkeel" / "sets").iterdir()] == [hashlib.sha256(data).hexdigest()[:12] + ".txt"]
+
+
+def test_a_set_with_a_changing_notice_is_checked_by_its_sentences(tmp_path, monkeypatch):
+    import hashlib
+    import io
+
+    sets = _sets()
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    verses = hashlib.sha256("بِسْمِ اللَّهِ\nمِنَ الْجِنَّةِ".encode()).hexdigest()
+    monkeypatch.setitem(sets.SETS, "q", sets.RegressionSet(
+        "https://example.org/q.txt", verses, sets._tanzil, 2, "x", "no", sha256_of_sentences=True))
+    for year, text in ((2026, "مِنَ الْجِنَّةِ"), (2027, "مِنَ الْجِنَّةِ")):
+        data = f"1|1|بِسْمِ اللَّهِ\n114|6|{text}\n\n# Copyright (C) 2007-{year}\n".encode()
+        monkeypatch.setattr(sets.urllib.request, "urlopen", lambda request, timeout, data=data: io.BytesIO(data))
+        (tmp_path / "text2tashkeel" / "sets" / f"{verses[:12]}.txt").unlink(missing_ok=True)
+        assert sets.load("q")[1] == ["بِسْمِ اللَّهِ", "مِنَ الْجِنَّةِ"]
+    changed = "1|1|بِسْمِ اللَّهِ\n114|6|مِنَ الْجِنَّةُ\n".encode()
+    monkeypatch.setattr(sets.urllib.request, "urlopen", lambda request, timeout: io.BytesIO(changed))
+    (tmp_path / "text2tashkeel" / "sets" / f"{verses[:12]}.txt").unlink()
+    with pytest.raises(ValueError, match="sha256 of the download"):
+        sets.load("q")
+    assert sets.SETS["quran-simple"].sha256_of_sentences
+
+
+def test_run_gives_the_model_the_first_form_and_scores_against_each_form(tmp_path, monkeypatch):
+    import hashlib
+
+    import text2tashkeel
+
+    sets = _sets()
+    data = "عَنْ/عَنِ الْعَرْشِ\n".encode()
+    (sets.DATA / "any-reference-test.txt").write_bytes(data)
+    monkeypatch.setitem(sets.SETS, "any", sets.RegressionSet(
+        "any-reference-test.txt", hashlib.sha256(data).hexdigest(), sets._lines, 1, "x", "no", any_reference=True))
+    seen = []
+
+    class Model:
+        def __init__(self, name):
+            pass
+
+        def diacritize(self, text):
+            seen.append(text)
+            return "عَنِ الْعَرْشِ"
+
+    monkeypatch.setattr(text2tashkeel, "Diacritizer", Model)
+    try:
+        result = suite.run("any", None, "rawi-ensemble")
+    finally:
+        (sets.DATA / "any-reference-test.txt").unlink()
+    assert seen[-1] == "عن العرش"
+    assert result["counts"]["letters"] == 7 and result["counts"]["err"] == 0
 
 
 def test_the_confusion_counts_gold_mark_then_predicted_mark_for_each_aligned_letter():
@@ -257,9 +323,11 @@ def test_the_confusion_counts_gold_mark_then_predicted_mark_for_each_aligned_let
     assert confusion["all"] == {"none > fatha": 1, "sukun > sukun": 2, "fatha > fatha": 1, "kasra > damma": 1,
                                 "kasra > kasra": 1, "none > sukun": 1}
     assert confusion["alef_before_lam"] == {"none > fatha": 1}
+    suite.score("إِلَى أَلِف", "إِلَى أَلِف", confusion=confusion)        # a hamza alef is not the article
+    assert sum(confusion["alef_before_lam"].values()) == 1
     suite.score("كتب", "كَتَبَ", confusion=confusion)                     # aligned: three more letters
     suite.score("كتبت", "كَتَبَ", confusion=confusion)                    # other letters: no count
-    assert sum(confusion["all"].values()) == 7 + 3
+    assert sum(confusion["all"].values()) == 7 + 6 + 3
     assert suite._label("\u0651\u064e") == "shadda+fatha" and suite._label("") == "none"
 
 

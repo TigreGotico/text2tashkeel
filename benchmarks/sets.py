@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import tempfile
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -44,6 +46,12 @@ class RegressionSet:
     in_rawi_training: str             # "no", "partly" or "yes"
     any_reference: bool = False       # a gold word is `form/form/...`, and each form is correct
     clean_ids: str = ""               # key of data/clean-ids.json: keep only these sentences
+    sha256_of_sentences: bool = False  # the file has a part that changes; sha256 is of the sentences
+
+    def digest(self, data: bytes) -> str:
+        if self.sha256_of_sentences:
+            data = "\n".join(self.read(data.decode("utf-8"))).encode("utf-8")
+        return hashlib.sha256(data).hexdigest()
 
 
 SETS = {
@@ -61,8 +69,9 @@ SETS = {
         _lines, 356, "none stated; the articles are from Wikinews, CC BY-SA 4.0", "no", any_reference=True),
     "quran-simple": RegressionSet(
         "https://tanzil.net/pub/download/index.php?quranType=simple&outType=txt-2&agree=true",
-        "f3268cfe7a400add8a8024fe23368d66f58cc8baa51773fe94e323625c66344b",
-        _tanzil, 6236, "CC BY 3.0, Tanzil Project, tanzil.net; the text must not change", "no"),
+        "fa5da3c473949f5f32db356613429d6a75717dee8ff49eb8f91b8b0194cd03ab",
+        _tanzil, 6236, "CC BY 3.0, Tanzil Project, tanzil.net; the text must not change", "no",
+        sha256_of_sentences=True),   # the notice in the file carries the year of the download
     "wikinews-2014": RegressionSet(
         _QCRI + "WikiNews_2014.txt.diac",
         "aa6ac8a6efc2aabef0e41c6616154b531103ad60f0e3d262b698ffb54b14edfa",
@@ -87,23 +96,26 @@ SETS = {
 
 def load(name: str) -> tuple[RegressionSet, list[str]]:
     """The set *name* and its sentences. Raises ValueError when the download has another sha256."""
+    if name not in SETS:
+        raise ValueError(f"no set {name!r}; the sets are {', '.join(SETS)}")
     regression_set = SETS[name]
     target = DATA / regression_set.url
     if "://" in regression_set.url:
         target = cache_dir() / "sets" / f"{regression_set.sha256[:12]}.txt"
-    if not target.exists() or hashlib.sha256(target.read_bytes()).hexdigest() != regression_set.sha256:
+    if not target.exists() or regression_set.digest(target.read_bytes()) != regression_set.sha256:
         if "://" not in regression_set.url:
             raise ValueError(f"{name}: {target} has another sha256 than {regression_set.sha256}")
         request = urllib.request.Request(regression_set.url, headers={"User-Agent": "text2tashkeel-benchmark"})
         with urllib.request.urlopen(request, timeout=120) as response:
             data = response.read()
-        got = hashlib.sha256(data).hexdigest()
+        got = regression_set.digest(data)
         if got != regression_set.sha256:
             raise ValueError(f"{name}: sha256 of the download is {got}, expected {regression_set.sha256}")
         target.parent.mkdir(parents=True, exist_ok=True)
-        partial = target.with_name(f"{target.name}.{got[:8]}.part")
-        partial.write_bytes(data)
-        partial.replace(target)
+        # A name of its own for each caller: two first uses at the same time must not share a partial file.
+        with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as partial:
+            partial.write(data)
+        os.replace(partial.name, target)
     sentences = regression_set.read(target.read_text("utf-8"))
     if regression_set.clean_ids:
         clean = json.loads((DATA / "clean-ids.json").read_text("utf-8"))[regression_set.clean_ids]
