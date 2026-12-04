@@ -14,7 +14,7 @@
    ```
 
    ```text
-   results/news__rawi-ensemble__1.1.0a2.json: 1000 sentences, 49234 letters, der 2.45%, ...
+   results/news__rawi-ensemble__1.1.0a2__3f9c2a10.json: 1000 sentences, 49234 letters, der 2.45%, ...
    ```
 
 3. Compare two files of the same set:
@@ -23,7 +23,9 @@
    python benchmarks/suite.py compare results/a.json results/b.json
    ```
 
-The scorer removes the marks from each sentence and gives the bare text to the model. On Linux the run uses one CPU, so the times of two models compare.
+The file name ends with a digest of the model files, so two revisions of one model do not write the same file.
+
+The scorer removes each combining mark from the sentence, Quranic signs included, and gives the bare text to the model. On Linux the run uses one CPU, so the times of two models compare.
 
 ## How a letter is scored
 
@@ -43,6 +45,7 @@ The scorer removes the marks from each sentence and gives the bare text to the m
 | `der_sukun_free` | `der` where a sukun and no mark are the same. Sets differ in where they write the sukun. |
 | `der_no_case_ending` | The same without the last letter of each word. |
 | `der_marked` | The same on the letters that have a gold mark. Use it when the set is only partly vowelled. |
+| `der_aligned` | `der` on the sentences that are not `misaligned` or `crashed`. `der` includes them, so the two values show how much of the error comes from changed text. It has no interval. |
 | `wer` | Words with one or more wrong letters, divided by all words. |
 | `wer_no_case_ending` | The same without the last letter of each word. |
 
@@ -56,7 +59,7 @@ Each metric has a `value` and a `ci95`: the 2.5 and 97.5 percentiles of 1,000 bo
 | `model` | Name, and each model file with its size and sha256. |
 | `text2tashkeel` | The package version. |
 | `counts` | The totals of each column. |
-| `speed` | The host name and CPU model, then the median and 90th percentile of the time for one sentence in milliseconds, and letters for each second. |
+| `speed` | The host name and CPU model, the number of threads in the process, then the median and 90th percentile of the time for one sentence in milliseconds, and letters for each second. |
 | `columns`, `sentences` | The counts of each sentence, for a paired comparison. |
 
 `compare` gives, for each metric, the difference of the second file from the first with a paired bootstrap interval. It also gives an exact McNemar test on the sentences that only one of the two models got fully correct.

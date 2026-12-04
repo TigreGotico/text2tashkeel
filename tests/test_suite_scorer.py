@@ -95,6 +95,29 @@ def test_compare_counts_the_sentences_only_one_model_got_wrong():
         suite.compare(a, {**b, "set": {"name": "t"}})
 
 
+@pytest.mark.parametrize("other", [{"sha256": "y", "sentences": 4}, {"sha256": "x", "sentences": 3}])
+def test_compare_refuses_the_same_name_with_another_file_or_another_length(other):
+    rows = _rows((10, 1), (10, 0), (10, 2), (10, 0))
+    a = {"set": {"name": "s", "sha256": "x", "sentences": 4}, "model": {"name": "a"}, "sentences": rows}
+    assert suite.compare(a, {**a, "model": {"name": "b"}})["mcnemar"]["p"] == 1.0
+    with pytest.raises(ValueError, match="different sets"):
+        suite.compare(a, {**a, "set": {"name": "s", **other}})
+
+
+def test_the_model_input_has_no_combining_mark():
+    # U+06D6 and U+06E1 are Quranic signs, U+0670 is the dagger alef
+    assert suite.strip_marks("قَالَ\u06d6 هَٰذَا مِنْ\u06e1") == "قال هذا من"
+    assert suite.strip_marks("أَكَلَ آمَنَ") == "أكل آمن"
+
+
+def test_der_on_aligned_sentences_leaves_out_broken_sentences():
+    rows = _rows((10, 1), (10, 10), (20, 2))
+    rows[1][suite.COUNTS.index("misaligned")] = 1
+    out = suite.summarize(rows)
+    assert out["der"]["value"] == pytest.approx(13 / 40)
+    assert out["der_aligned"] == pytest.approx(3 / 30)
+
+
 def test_run_scores_the_bundled_default_model_and_names_its_files(tmp_path):
     gold = tmp_path / "set.txt"
     gold.write_text("ذَهَبَ الْوَلَدُ إِلَى الْمَدْرَسَةِ\n\nكَتَبَ\n", "utf-8")
@@ -107,4 +130,5 @@ def test_run_scores_the_bundled_default_model_and_names_its_files(tmp_path):
     assert len(result["sentences"]) == 2 and len(result["sentences"][0]) == len(suite.COUNTS)
     assert result["speed"]["median_ms"] > 0
     assert result["speed"]["host"] and result["speed"]["cpu"]
+    assert result["der_aligned"] == result["der"]["value"]
     json.dumps(result)

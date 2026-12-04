@@ -4,7 +4,7 @@
     python benchmarks/suite.py compare results/a.json results/b.json
 
 A set is a text file with one vowelled sentence on each line. `run` writes
-`<set>__<model>__<version>.json`. docs/14-regression-suite.md gives the metrics.
+`<set>__<model>__<version>__<model file digest>.json`. docs/14-regression-suite.md gives the metrics.
 """
 from __future__ import annotations
 
@@ -38,7 +38,8 @@ SEED, DRAWS = 0, 1000
 
 
 def strip_marks(text: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFC", text) if c not in MARKS and c != DAGGER)
+    """The model input: *text* in NFC with no combining mark."""
+    return "".join(c for c in unicodedata.normalize("NFC", text) if unicodedata.category(c) != "Mn")
 
 
 def _is_letter(c: str) -> bool:
@@ -126,6 +127,8 @@ def summarize(rows: list[list[int]]) -> dict:
     a = np.array(rows, dtype=np.int64).reshape(-1, len(COUNTS))
     draws = _draws(len(a)) if len(a) else None
     out: dict = {"counts": dict(zip(COUNTS, map(int, a.sum(0))))}
+    broken = a[:, COUNTS.index("misaligned")] + a[:, COUNTS.index("crashed")] > 0
+    out["der_aligned"] = _rate(a[~broken], "der")
     for metric in RATES:
         lo, hi = np.percentile(_rate(a, metric, draws), [2.5, 97.5]) if len(a) else (0.0, 0.0)
         out[metric] = {"value": _rate(a, metric), "ci95": [float(lo), float(hi)]}
@@ -146,7 +149,7 @@ def mcnemar(b: int, c: int) -> float:
 def compare(a: dict, b: dict) -> dict:
     """Paired difference b − a for each rate, and McNemar on sentences with an error."""
     if a["set"] != b["set"]:
-        raise ValueError("the two files score different sets")
+        raise ValueError("the two files score different sets: name, sha256 or number of sentences differ")
     ra, rb = (np.array(x["sentences"], dtype=np.int64) for x in (a, b))
     draws = _draws(len(ra))
     out: dict = {"a": a["model"]["name"], "b": b["model"]["name"], "set": a["set"]["name"]}
@@ -199,14 +202,15 @@ def run(set_name: str, set_path: str, model_name: str, limit: int = 0) -> dict:
 
     gold = [line.strip() for line in Path(set_path).read_text("utf-8").splitlines() if line.strip()]
     gold = gold[:limit] if limit > 0 else gold
-    files = model_files(model_name)
-    model = text2tashkeel.Diacritizer(model_name)
-    model.diacritize("اختبار")
     cpus = os.sched_getaffinity(0) if hasattr(os, "sched_setaffinity") else None
-    if cpus:
+    if cpus:   # before the model loads, so that its runtime sizes its thread pool for one CPU
         os.sched_setaffinity(0, {min(cpus)})
     rows, ms = [], []
     try:
+        files = model_files(model_name)
+        model = text2tashkeel.Diacritizer(model_name)
+        model.diacritize("اختبار")
+        threads = len(os.listdir("/proc/self/task")) if os.path.isdir("/proc/self/task") else None
         for sentence in gold:
             start = time.perf_counter()
             try:
@@ -225,7 +229,7 @@ def run(set_name: str, set_path: str, model_name: str, limit: int = 0) -> dict:
         "text2tashkeel": text2tashkeel.__version__,
         "bootstrap": {"draws": DRAWS, "seed": SEED},
         **summarize(rows),
-        "speed": {"host": platform.node(), "cpu": _cpu_model(), "one_cpu": bool(cpus), "median_ms": statistics.median(ms) if ms else 0.0,
+        "speed": {"host": platform.node(), "cpu": _cpu_model(), "one_cpu": bool(cpus), "threads": threads, "median_ms": statistics.median(ms) if ms else 0.0,
                   "p90_ms": float(np.percentile(ms, 90)) if ms else 0.0,
                   "letters_per_second": sum(r[0] for r in rows) / (sum(ms) / 1000) if ms else 0.0},
         "columns": list(COUNTS),
@@ -251,12 +255,14 @@ def main() -> None:
         return
     name, _, path = args.set.partition("=")
     result = run(name, path, args.model, args.limit)
-    out = Path(args.out) / f"{name}__{args.model}__{result['text2tashkeel']}.json"
+    digest = hashlib.sha256("".join(f["sha256"] for f in result["model"]["files"]).encode()).hexdigest()[:8]
+    out = Path(args.out) / f"{name}__{args.model}__{result['text2tashkeel']}__{digest}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, ensure_ascii=False), "utf-8")
     print(f"{out}: {result['set']['sentences']} sentences, {result['counts']['letters']} letters, "
           + ", ".join(f"{m} {result[m]['value']:.2%}" for m in RATES)
-          + f", misaligned {result['counts']['misaligned']} "
+          + f", der on aligned sentences {result['der_aligned']:.2%}"
+          f", misaligned {result['counts']['misaligned']} "
           f"({result['counts']['misaligned'] / max(result['set']['sentences'], 1):.2%}), crashed {result['counts']['crashed']}, "
           f"median {result['speed']['median_ms']:.1f} ms")
 
