@@ -29,7 +29,7 @@ The scorer removes each combining mark from the sentence, Quranic signs included
 
 ## The listed sets
 
-`--set` also takes the name of a set from `benchmarks/sets.py`, with no file. The scorer downloads the set from its source at a pinned commit or address, checks the sha256, and keeps the file in the text2tashkeel cache. No set is in this repository.
+`--set` also takes the name of a set from `benchmarks/sets.py`, with no file. The scorer downloads the set from its source at a pinned commit or address, checks the sha256, and keeps the file in the text2tashkeel cache. Only the ClArTTS test text is in the repository (`benchmarks/data/`, with its notice), because its licence permits a copy.
 
 | Name | Source | Sentences | Licence | In the rawi training corpus |
 | :--- | :--- | ---: | :--- | :--- |
@@ -38,6 +38,12 @@ The scorer removes each combining mark from the sentence, Quranic signs included
 | `wikinews-2024-any-reference` | the same file, each reference of a word is correct | 356 | the same | no |
 | `quran-simple` | Tanzil Project, Simple text 1.1, tanzil.net | 6,236 | CC BY 3.0; the text must not change | no |
 | `wikinews-2014` | WikiNews 2014, the same QCRI repository (Darwish et al. 2017) | 393 | none stated; the articles are from Wikinews, CC BY-SA 4.0 | partly |
+| `wikinews-2014-clean` | the 274 sentences of `wikinews-2014` that share no 10-word window with the rawi training text | 274 | the same | no |
+| `clartts-test` | ClArTTS test transcripts, MBZUAI (Kulkarni et al. 2023) | 205 | CC BY 4.0 | partly |
+| `clartts-test-clean` | the 66 sentences of `clartts-test` with no shared 10-word window | 66 | CC BY 4.0 | no |
+| `ours-test-sample` | each 80th line of the test split of `TigreGotico/arabic_diacritized_text` | 10,257 | see the dataset card | yes |
+
+WikiNews 2024 has 356 sentence lines. Its references are for each word, not for each sentence. `benchmarks/data/clean-ids.json` holds the line numbers of the two clean subsets.
 
 ```bash
 python benchmarks/suite.py run --set catt-gt --model rawi-ensemble --out results/

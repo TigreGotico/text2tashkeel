@@ -241,7 +241,8 @@ def test_load_checks_the_sha256_and_the_number_of_sentences(tmp_path, monkeypatc
 
 def test_each_listed_set_has_a_pinned_url_and_a_sha256():
     sets = _sets()
-    assert sorted(sets.SETS) == ["catt-gt", "quran-simple", "wikinews-2014", "wikinews-2024",
+    assert sorted(sets.SETS) == ["catt-gt", "clartts-test", "clartts-test-clean", "ours-test-sample", "quran-simple",
+                                 "wikinews-2014", "wikinews-2014-clean", "wikinews-2024",
                                  "wikinews-2024-any-reference"]
     for name, s in sets.SETS.items():
         assert len(s.sha256) == 64 and s.sentences > 0 and s.in_rawi_training in ("no", "partly", "yes"), name
@@ -260,3 +261,26 @@ def test_the_confusion_counts_gold_mark_then_predicted_mark_for_each_aligned_let
     suite.score("كتبت", "كَتَبَ", confusion=confusion)                    # other letters: no count
     assert sum(confusion["all"].values()) == 7 + 3
     assert suite._label("\u0651\u064e") == "shadda+fatha" and suite._label("") == "none"
+
+
+def test_the_set_in_the_repository_loads_with_no_network_and_its_clean_subset_keeps_the_listed_lines(monkeypatch):
+    sets = _sets()
+
+    def urlopen(request, timeout):
+        raise AssertionError("a set in data/ needs no download")
+
+    monkeypatch.setattr(sets.urllib.request, "urlopen", urlopen)
+    _, whole = sets.load("clartts-test")
+    _, clean = sets.load("clartts-test-clean")
+    ids = json.loads((sets.DATA / "clean-ids.json").read_text("utf-8"))["clartts-test"]["clean_ids"]
+    assert len(whole) == 205 and len(clean) == 66 == len(set(ids))
+    assert clean[:2] == [whole[ids[0]], whole[ids[1]]] and ids == sorted(ids)
+    assert "CC BY 4.0" in (sets.DATA / "clartts-test.NOTICE.txt").read_text("utf-8")
+    other = sets.RegressionSet("clartts-test.txt", "0" * 64, sets._lines, 205, "x", "no")
+    monkeypatch.setitem(sets.SETS, "clartts-test", other)
+    with pytest.raises(ValueError, match="another sha256"):
+        sets.load("clartts-test")
+    for name in ("wikinews-2014-clean", "clartts-test-clean"):
+        known = sets.SETS[name]
+        listed = json.loads((sets.DATA / "clean-ids.json").read_text("utf-8"))[known.clean_ids]
+        assert listed["file_sha256"] == known.sha256 and len(listed["clean_ids"]) == known.sentences

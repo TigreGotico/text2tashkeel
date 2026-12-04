@@ -1,16 +1,21 @@
 """The regression sets of benchmarks/suite.py: where each comes from and how to read it.
 
-No set is in this repository. `load` downloads a set on first use, checks its
-sha256 and keeps the file as downloaded in the text2tashkeel cache.
+`load` downloads a set on first use, checks its sha256 and keeps the file as
+downloaded in the text2tashkeel cache. Only a set whose licence permits a copy
+is in `data/`, with its notice.
 """
 from __future__ import annotations
 
 import hashlib
 import urllib.request
 from collections.abc import Callable
+import json
 from dataclasses import dataclass
+from pathlib import Path
 
 from text2tashkeel._external import cache_dir
+
+DATA = Path(__file__).parent / "data"
 
 _CATT = "https://raw.githubusercontent.com/abjadai/catt/8d5330499feb85f6625e6af632141ed2ed6065fd/"
 _QCRI = ("https://raw.githubusercontent.com/qcri/advancing-arabic-diacritization/"
@@ -31,13 +36,14 @@ def _tanzil(raw: str) -> list[str]:
 
 @dataclass(frozen=True)
 class RegressionSet:
-    url: str
+    url: str                          # an address, or the name of a file in `data/`
     sha256: str                       # of the downloaded bytes
     read: Callable[[str], list[str]]
     sentences: int
     licence: str
     in_rawi_training: str             # "no", "partly" or "yes"
     any_reference: bool = False       # a gold word is `form/form/...`, and each form is correct
+    clean_ids: str = ""               # key of data/clean-ids.json: keep only these sentences
 
 
 SETS = {
@@ -61,14 +67,33 @@ SETS = {
         _QCRI + "WikiNews_2014.txt.diac",
         "aa6ac8a6efc2aabef0e41c6616154b531103ad60f0e3d262b698ffb54b14edfa",
         _lines, 393, "none stated; the articles are from Wikinews, CC BY-SA 4.0", "partly"),
+    "wikinews-2014-clean": RegressionSet(
+        _QCRI + "WikiNews_2014.txt.diac",
+        "aa6ac8a6efc2aabef0e41c6616154b531103ad60f0e3d262b698ffb54b14edfa",
+        _lines, 274, "none stated; the articles are from Wikinews, CC BY-SA 4.0", "no", clean_ids="wikinews-2014"),
+    "clartts-test": RegressionSet(
+        "clartts-test.txt", "bc9c0f56ed2677fc1abbe52e04f4e5cbb3ba83cebdee51c8936aa70b557ca6bb",
+        _lines, 205, "CC BY 4.0, MBZUAI, Kulkarni et al. 2023", "partly"),
+    "clartts-test-clean": RegressionSet(
+        "clartts-test.txt", "bc9c0f56ed2677fc1abbe52e04f4e5cbb3ba83cebdee51c8936aa70b557ca6bb",
+        _lines, 66, "CC BY 4.0, MBZUAI, Kulkarni et al. 2023", "no", clean_ids="clartts-test"),
+    "ours-test-sample": RegressionSet(
+        "https://huggingface.co/datasets/TigreGotico/arabic_diacritized_text/resolve/"
+        "6b1dd8fe75c19757f930f73a659deb3e0bcc23d6/benchmarks/test-every80.txt",
+        "77f798ffe503da125af1ca2c4f869cc58c8d56c0e1c06208b2d8387d5b6f13c2",
+        _lines, 10257, "see the dataset card", "yes"),
 }
 
 
 def load(name: str) -> tuple[RegressionSet, list[str]]:
     """The set *name* and its sentences. Raises ValueError when the download has another sha256."""
     regression_set = SETS[name]
-    target = cache_dir() / "sets" / f"{regression_set.sha256[:12]}.txt"
+    target = DATA / regression_set.url
+    if "://" in regression_set.url:
+        target = cache_dir() / "sets" / f"{regression_set.sha256[:12]}.txt"
     if not target.exists() or hashlib.sha256(target.read_bytes()).hexdigest() != regression_set.sha256:
+        if "://" not in regression_set.url:
+            raise ValueError(f"{name}: {target} has another sha256 than {regression_set.sha256}")
         request = urllib.request.Request(regression_set.url, headers={"User-Agent": "text2tashkeel-benchmark"})
         with urllib.request.urlopen(request, timeout=120) as response:
             data = response.read()
@@ -80,6 +105,11 @@ def load(name: str) -> tuple[RegressionSet, list[str]]:
         partial.write_bytes(data)
         partial.replace(target)
     sentences = regression_set.read(target.read_text("utf-8"))
+    if regression_set.clean_ids:
+        clean = json.loads((DATA / "clean-ids.json").read_text("utf-8"))[regression_set.clean_ids]
+        if clean["file_sha256"] != regression_set.sha256 or clean["kept_after_drop"] != len(sentences):
+            raise ValueError(f"{name}: data/clean-ids.json is for another file")
+        sentences = [sentences[i] for i in clean["clean_ids"]]
     if len(sentences) != regression_set.sentences:
         raise ValueError(f"{name}: {len(sentences)} sentences, expected {regression_set.sentences}")
     return regression_set, sentences
