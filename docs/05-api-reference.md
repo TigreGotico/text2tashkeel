@@ -35,6 +35,10 @@ on first use when the `hf` extra is installed (`pip install
 text2tashkeel[hf]`). Without it, requesting one raises a
 `FileNotFoundError` naming the model's Hugging Face repo.
 
+`text2tashkeel.EXTERNAL` is the set of third-party names, `rawi-fasih` and
+`barq`. They download from their GitHub repositories on first use; see
+[Third-party models](12-install-models-cli.md#third-party-models).
+
 ## `text2tashkeel.register_model(name, onnx_path, vocab_path=None, *, arch="rawi", threshold=0.5)`
 
 Register a model from your own files, such as one trained on a different

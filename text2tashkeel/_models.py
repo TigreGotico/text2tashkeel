@@ -667,6 +667,9 @@ BUNDLED = frozenset({
     "bilstm-int8+rawi-int8", "rawi-v2-int8+rawi-int8", "rawi-v2-int8+rawi-v3-int8",
 })
 
+# Third-party models that download from their upstream repository on first use.
+EXTERNAL = frozenset({"rawi-fasih", "barq"})
+
 # Architecture name → backend factory for register_model(). A model trained on a
 # different corpus typically reuses the rawi single-head ("rawi") or two-head
 # ("rawi-v3") decode with its own ONNX + vocab.

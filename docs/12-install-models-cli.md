@@ -88,13 +88,19 @@ Diacritizer("barq").diacritize("ذهب الولد إلى المدرسة صباح
   the [Fasih](https://github.com/riadassoum/Fasih) screen-reader voices. It is
   one 9.8 MB ONNX file and runs on onnxruntime as the other rawi models do.
 - `barq` is [BARQ](https://github.com/PlanetBlindTech/barq), a native library
-  with a statistical decoder and a small neural model in one 5.3 MB model
+  with a statistical decoder and a small neural model in one 5.5 MB model
   file. text2tashkeel loads the prebuilt library that BARQ publishes for
   Linux x86-64 and Windows x86-64. On another platform, build BARQ from its
   source, then set `TEXT2TASHKEEL_BARQ_LIB` to the library and, if you want
-  another model file, `TEXT2TASHKEEL_BARQ_MODEL`. The options
-  `preserve_orthography` and `respect_existing` have no effect on `barq`,
-  because the library returns text, not classes.
+  another model file, `TEXT2TASHKEEL_BARQ_MODEL`. The prebuilt Linux library
+  needs glibc 2.33 or later (Debian 12, Ubuntu 22.04).
+- `barq` returns text, not classes, so `Diacritizer("barq", ...)` raises a
+  `ValueError` when you pass `preserve_orthography`, `respect_existing` or
+  `allow_restoration`. It replaces marks that the text already has.
+  text2tashkeel turns off BARQ's spelling restoration (ه to ة), so the
+  letters stay as written.
+- `text2tashkeel.EXTERNAL` holds the two names, for code that must not
+  download: `[m for m in available_models() if m not in EXTERNAL]`.
 
 The first 5,000 sentences of the test split (301,588 characters, 62,756
 words), from `python benchmarks/benchmark.py --limit 5000 --splits test`
@@ -108,9 +114,10 @@ words), from `python benchmarks/benchmark.py --limit 5000 --splits test`
 | `rawi-v3-int8` | 2.99% | 2.92% | 11.59% |
 
 This split comes from the corpus that trained rawi, so it favours the rawi
-models. The Fasih project reports lower error than `rawi-ensemble` for
-`rawi-fasih` on modern news text; text2tashkeel has no measurement on such
-text.
+models. `rawi-fasih` also trained on 150,000 lines of that corpus, and BARQ
+does not publish its training data. The Fasih project reports 3.36% DER for
+`rawi-fasih` on the WikiNews 2014 news sentences, with no `rawi-ensemble`
+value on that set; text2tashkeel has no measurement on such text.
 
 ## CLI
 

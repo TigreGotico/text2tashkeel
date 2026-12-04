@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import ctypes
 import hashlib
+import http.client
 import os
 import platform
 import sys
+import tempfile
 import urllib.request
 from pathlib import Path
 
@@ -45,16 +47,16 @@ def cache_dir() -> Path:
 
 
 def fetch(name: str) -> str:
-    """Path of *name* in the cache. Downloads it on the first call."""
+    """Path of *name* in the cache. Downloads it when the cache has no copy with the pinned sha256."""
     (repo, commit), path, sha256 = _FILES[name]
     target = cache_dir() / commit[:12] / name
-    if target.exists():
+    if target.exists() and hashlib.sha256(target.read_bytes()).hexdigest() == sha256:
         return str(target)
     url = _RAW.format(repo=repo, commit=commit, path=path)
     try:
         with urllib.request.urlopen(url, timeout=60) as response:
             data = response.read()
-    except OSError as e:
+    except (OSError, http.client.HTTPException) as e:
         raise FileNotFoundError(
             f"{name!r} is not in the wheel and the download from {url} failed ({e}). "
             f"Download it by hand and put it at {target}."
@@ -63,9 +65,10 @@ def fetch(name: str) -> str:
     if got != sha256:
         raise ValueError(f"{url}: sha256 is {got}, expected {sha256}")
     target.parent.mkdir(parents=True, exist_ok=True)
-    partial = target.with_name(target.name + ".part")
-    partial.write_bytes(data)
-    partial.replace(target)
+    # A name of its own for each caller: two first uses at the same time must not share a partial file.
+    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as partial:
+        partial.write(data)
+    os.replace(partial.name, target)
     return str(target)
 
 
@@ -76,6 +79,9 @@ class BarqBackend:
     ``TEXT2TASHKEEL_BARQ_LIB`` and ``TEXT2TASHKEEL_BARQ_MODEL`` point at a local
     build and model. Without them, the prebuilt library for this platform and
     the model come from the pinned upstream commit.
+
+    BARQ's spelling restoration (ه to ة) is off: text2tashkeel adds marks and
+    leaves the letters as written.
     """
 
     def __init__(self) -> None:
@@ -89,7 +95,14 @@ class BarqBackend:
                 )
             lib_path = fetch(_BARQ_LIBS[key])
         model_path = os.environ.get("TEXT2TASHKEEL_BARQ_MODEL") or fetch("barq.tash")
-        lib = ctypes.CDLL(lib_path)
+        try:
+            lib = ctypes.CDLL(lib_path)
+        except OSError as e:
+            raise OSError(
+                f"{lib_path} did not load ({e}). The prebuilt Linux library needs glibc 2.33 "
+                f"or later. Build BARQ from https://github.com/{_BARQ[0]} and set "
+                f"TEXT2TASHKEEL_BARQ_LIB."
+            ) from e
         lib.barq_create.argtypes = [ctypes.c_char_p]
         lib.barq_create.restype = ctypes.c_void_p
         lib.barq_diacritize.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_size_t,
@@ -97,17 +110,20 @@ class BarqBackend:
         lib.barq_diacritize.restype = ctypes.c_void_p
         lib.barq_free_str.argtypes = [ctypes.c_void_p]
         lib.barq_free_str.restype = None
+        lib.barq_set_restore_spelling.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        lib.barq_set_restore_spelling.restype = None
         self._lib = lib
         self._handle = lib.barq_create(os.fsencode(model_path))
         if not self._handle:
             raise OSError(f"BARQ did not load the model {model_path}")
+        lib.barq_set_restore_spelling(self._handle, 0)
 
     def diacritize(self, text: str) -> str:
         raw = text.encode("utf-8")
         n = ctypes.c_size_t(0)
         ptr = self._lib.barq_diacritize(self._handle, raw, len(raw), ctypes.byref(n))
         if not ptr:
-            return text
+            raise RuntimeError("BARQ returned no text")
         try:
             return ctypes.string_at(ptr, n.value).decode("utf-8")
         finally:

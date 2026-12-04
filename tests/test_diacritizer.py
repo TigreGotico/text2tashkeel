@@ -4,9 +4,10 @@ import unicodedata
 
 import pytest
 
-from text2tashkeel import Diacritizer, available_models, diacritize, DEFAULT_MODEL
+from text2tashkeel import EXTERNAL, Diacritizer, available_models, diacritize, DEFAULT_MODEL
 
-MODELS = available_models()
+# rawi-fasih and barq need a download and, for barq, a platform library: tests/test_external.py
+MODELS = [m for m in available_models() if m not in EXTERNAL]
 
 
 def _nfc(s):
@@ -19,7 +20,7 @@ def _strip_marks(s):
 
 
 def test_available_models():
-    assert MODELS == [
+    assert available_models() == [
         "bilstm", "bilstm-int8", "rawi", "rawi-int8", "rawi-v2", "rawi-v2-int8", "rawi-v3", "rawi-v3-int8",
         "libtashkeel",
         "bilstm+rawi", "bilstm+rawi-int8",
