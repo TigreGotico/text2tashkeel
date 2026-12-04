@@ -69,4 +69,4 @@ loom used its default thread count. Other jobs ran on the laptop, so compare the
 
 ---
 
-[← Install, models and CLI](12-install-models-cli.md) · [Home](index.md)
+[← Install, models and CLI](12-install-models-cli.md) · [Home](index.md) · [Score a model on a regression set →](14-regression-suite.md)

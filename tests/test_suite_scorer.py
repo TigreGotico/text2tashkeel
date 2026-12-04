@@ -1,0 +1,104 @@
+"""benchmarks/suite.py: each expected count is worked out by hand from the two strings."""
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+spec = importlib.util.spec_from_file_location(
+    "suite", Path(__file__).resolve().parent.parent / "benchmarks" / "suite.py")
+suite = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(suite)
+
+
+def _some(counts, **expected):
+    assert {k: counts[k] for k in expected} == expected
+
+
+def test_a_wrong_case_ending_is_one_letter_and_one_word():
+    # ذ ه ب | ا ل و ل د: 8 letters, 2 case endings, the bare alef has no gold mark
+    _some(suite.score("ذَهَبَ الْوَلَدَ", "ذَهَبَ الْوَلَدُ"),
+          letters=8, err=1, core_letters=6, core_err=0, marked=7, marked_err=1,
+          words=2, word_err=1, word_core_err=0, misaligned=0, crashed=0)
+
+
+def test_a_wrong_mark_inside_the_word_counts_with_and_without_the_case_ending():
+    _some(suite.score("ذَهِبَ", "ذَهَبَ"), letters=3, err=1, core_err=1, word_err=1, word_core_err=1)
+
+
+def test_the_order_of_shadda_and_vowel_does_not_count():
+    _some(suite.score("مُدَرِّس", "مُدَرِّس"), letters=4, err=0)
+
+
+def test_a_missing_mark_is_an_error_and_an_added_mark_on_a_bare_letter_too():
+    _some(suite.score("كتب", "كَتَبَ"), err=3, marked=3, marked_err=3)
+    _some(suite.score("كَتَبَ", "كتب"), err=3, marked=0, marked_err=0)
+
+
+def test_text_that_is_not_arabic_is_not_scored():
+    _some(suite.score("abc 123 كَتَبَ .", "abc 123 كَتَبَ ."), letters=3, words=1, err=0)
+
+
+def test_the_dagger_alef_has_its_own_counts():
+    _some(suite.score("هَذَا", "هَٰذَا"), err=0, gold_dagger=1, pred_dagger=0, dagger_hit=0)
+    _some(suite.score("هَٰذَا", "هَٰذَا"), err=0, gold_dagger=1, pred_dagger=1, dagger_hit=1)
+
+
+def test_a_restored_hamza_is_a_changed_letter_and_no_mark_error():
+    _some(suite.score("أَكَلَ", "اَكَلَ"), err=0, letter_changed=1, misaligned=0)
+    _some(suite.score("مُبْدِئ", "مُبْدِي"), err=0, letter_changed=1, misaligned=0)
+    _some(suite.score("مُؤْمِن", "مُوْمِن"), err=0, letter_changed=1, misaligned=0)
+
+
+def test_other_letters_make_each_letter_and_word_an_error():
+    _some(suite.score("ذَهَبَ الْمَدْرَسَةُ", "ذَهَبَ الْمَدْرَسَهُ"),
+          letters=10, err=10, core_err=8, words=2, word_err=2, word_core_err=2, misaligned=1, crashed=0)
+
+
+def test_a_model_that_raised_is_crashed_and_all_wrong():
+    _some(suite.score(None, "ذَهَبَ"), err=3, word_err=1, misaligned=0, crashed=1)
+
+
+def _rows(*pairs):
+    return [[letters, err] + [0] * (len(suite.COUNTS) - 2) for letters, err in pairs]
+
+
+def test_summarize_gives_the_rate_over_all_letters_and_a_fixed_interval():
+    rows = _rows((10, 1), (30, 0), (10, 4), (50, 5))
+    first, second = suite.summarize(rows), suite.summarize(rows)
+    assert first["der"]["value"] == pytest.approx(10 / 100)
+    assert first["counts"]["letters"] == 100
+    lo, hi = first["der"]["ci95"]
+    assert 0 <= lo < 0.1 < hi <= 0.4
+    assert first == second
+
+
+def test_mcnemar_is_the_exact_binomial_p():
+    assert suite.mcnemar(1, 8) == pytest.approx(2 * (1 + 9) / 2 ** 9)
+    assert suite.mcnemar(5, 5) == 1.0
+    assert suite.mcnemar(0, 0) == 1.0
+    assert suite.mcnemar(0, 6) == pytest.approx(2 / 2 ** 6)
+
+
+def test_compare_counts_the_sentences_only_one_model_got_wrong():
+    a = {"set": {"name": "s"}, "model": {"name": "a"}, "sentences": _rows((10, 1), (10, 0), (10, 2), (10, 0))}
+    b = {"set": {"name": "s"}, "model": {"name": "b"}, "sentences": _rows((10, 0), (10, 0), (10, 0), (10, 3))}
+    out = suite.compare(a, b)
+    assert out["mcnemar"] == {"only_a_wrong": 2, "only_b_wrong": 1, "p": 1.0}
+    assert out["der"]["difference"] == pytest.approx(3 / 40 - 3 / 40)
+    with pytest.raises(ValueError, match="different sets"):
+        suite.compare(a, {**b, "set": {"name": "t"}})
+
+
+def test_run_scores_the_bundled_default_model_and_names_its_files(tmp_path):
+    gold = tmp_path / "set.txt"
+    gold.write_text("ذَهَبَ الْوَلَدُ إِلَى الْمَدْرَسَةِ\n\nكَتَبَ\n", "utf-8")
+    result = suite.run("tiny", str(gold), "rawi-ensemble")
+    assert result["set"]["sentences"] == 2
+    assert result["counts"]["letters"] == 18 + 3
+    assert result["counts"]["crashed"] == 0 and result["counts"]["misaligned"] == 0
+    assert [f["file"] for f in result["model"]["files"]] == ["rawi_ensemble.int8.onnx", "rawi_v2.vocab.json"]
+    assert result["model"]["bytes"] == sum(f["bytes"] for f in result["model"]["files"]) > 1_000_000
+    assert len(result["sentences"]) == 2 and len(result["sentences"][0]) == len(suite.COUNTS)
+    assert result["speed"]["median_ms"] > 0
+    json.dumps(result)
