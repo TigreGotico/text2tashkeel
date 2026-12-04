@@ -1,8 +1,8 @@
 # Changelog
 
-## [1.1.1a1](https://github.com/TigreGotico/text2tashkeel/tree/1.1.1a1) (2026-12-04)
+## [1.2.0a1](https://github.com/TigreGotico/text2tashkeel/tree/1.2.0a1) (2026-12-04)
 
-[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/1.1.0a2...1.1.1a1)
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/1.1.0a2...1.2.0a1)
 
 **Merged pull requests:**
 
