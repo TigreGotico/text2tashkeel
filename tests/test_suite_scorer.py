@@ -118,7 +118,8 @@ def test_der_on_aligned_sentences_leaves_out_broken_sentences():
     assert out["der_aligned"] == pytest.approx(3 / 30)
 
 
-def test_run_scores_the_bundled_default_model_and_names_its_files(tmp_path):
+def test_run_scores_the_bundled_default_model_and_names_its_files(tmp_path, monkeypatch):
+    monkeypatch.delenv("BENCH_BOX", raising=False)
     gold = tmp_path / "set.txt"
     gold.write_text("ذَهَبَ الْوَلَدُ إِلَى الْمَدْرَسَةِ\n\nكَتَبَ\n", "utf-8")
     result = suite.run("tiny", str(gold), "rawi-ensemble")
@@ -129,6 +130,6 @@ def test_run_scores_the_bundled_default_model_and_names_its_files(tmp_path):
     assert result["model"]["bytes"] == sum(f["bytes"] for f in result["model"]["files"]) > 1_000_000
     assert len(result["sentences"]) == 2 and len(result["sentences"][0]) == len(suite.COUNTS)
     assert result["speed"]["median_ms"] > 0
-    assert result["speed"]["host"] and result["speed"]["cpu"]
+    assert result["speed"]["box"] == "unnamed" and result["speed"]["cpu"]
     assert result["der_aligned"] == result["der"]["value"]
     json.dumps(result)

@@ -229,7 +229,7 @@ def run(set_name: str, set_path: str, model_name: str, limit: int = 0) -> dict:
         "text2tashkeel": text2tashkeel.__version__,
         "bootstrap": {"draws": DRAWS, "seed": SEED},
         **summarize(rows),
-        "speed": {"host": platform.node(), "cpu": _cpu_model(), "one_cpu": bool(cpus), "threads": threads, "median_ms": statistics.median(ms) if ms else 0.0,
+        "speed": {"box": os.environ.get("BENCH_BOX", "unnamed"), "cpu": _cpu_model(), "one_cpu": bool(cpus), "threads": threads, "median_ms": statistics.median(ms) if ms else 0.0,
                   "p90_ms": float(np.percentile(ms, 90)) if ms else 0.0,
                   "letters_per_second": sum(r[0] for r in rows) / (sum(ms) / 1000) if ms else 0.0},
         "columns": list(COUNTS),

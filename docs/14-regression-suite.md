@@ -59,7 +59,7 @@ Each metric has a `value` and a `ci95`: the 2.5 and 97.5 percentiles of 1,000 bo
 | `model` | Name, and each model file with its size and sha256. |
 | `text2tashkeel` | The package version. |
 | `counts` | The totals of each column. |
-| `speed` | The host name and CPU model, the number of threads in the process, then the median and 90th percentile of the time for one sentence in milliseconds, and letters for each second. |
+| `speed` | The box label from the environment variable `BENCH_BOX` and the CPU model, the number of threads in the process, then the median and 90th percentile of the time for one sentence in milliseconds, and letters for each second. |
 | `columns`, `sentences` | The counts of each sentence, for a paired comparison. |
 
 `compare` gives, for each metric, the difference of the second file from the first with a paired bootstrap interval. It also gives an exact McNemar test on the sentences that only one of the two models got fully correct.
