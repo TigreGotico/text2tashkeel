@@ -2,7 +2,8 @@
 
 text2tashkeel restores the missing vowel marks (tashkeel) in Arabic text. It is
 not one model but a model picker: a single small API over interchangeable
-diacritization models, all running on `onnxruntime`. It needs no PyTorch and
+diacritization models. Every model runs on `onnxruntime`, except the optional
+third-party `barq`, which is a native library. It needs no PyTorch and
 no API keys, and it works offline by default. Pick the model that fits your
 accuracy, speed, or size budget. The only runtime dependencies are `numpy`
 and `onnxruntime`.

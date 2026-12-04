@@ -23,14 +23,14 @@ from __future__ import annotations
 from functools import lru_cache
 
 from ._models import (
-    DEFAULT_MODEL, BUNDLED, available_models, build_backend, register_model,
+    DEFAULT_MODEL, BUNDLED, EXTERNAL, available_models, build_backend, register_model,
 )
 from .waqf import pausal
 from .version import __version__
 
 __all__ = [
     "Diacritizer", "diacritize", "available_models", "register_model",
-    "pausal", "DEFAULT_MODEL", "BUNDLED", "__version__",
+    "pausal", "DEFAULT_MODEL", "BUNDLED", "EXTERNAL", "__version__",
 ]
 
 

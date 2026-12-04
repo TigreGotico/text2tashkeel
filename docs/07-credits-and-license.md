@@ -72,6 +72,28 @@ the relevant authors below.
   and ported the pure-prediction path (no hints, no taskeen, no sentence
   segmentation) from the Rust `crates/core/src/lib.rs` to Python.
 
+### `rawi-fasih`
+
+- Author: Riad Assoum
+- Source: [`riadassoum/Fasih`](https://github.com/riadassoum/Fasih),
+  `third_party/rawi/rawi_fasih.onnx`, with the training scripts in
+  `tools/rawi_ft`
+- License: GPL-3.0 (the license of the Fasih repository)
+- What is original: the fine-tuning of rawi-v3 on modern Arabic text and
+  the export with the class output of the rawi ensemble.
+- What this project did: nothing to the file. text2tashkeel downloads it
+  from the pinned commit and decodes it with the rawi vocabulary.
+
+### `barq`
+
+- Author: PlanetBlindTech, with assistance from Riad Assoum
+- Source: [`PlanetBlindTech/barq`](https://github.com/PlanetBlindTech/barq)
+- License: GPL-3.0
+- What is original: the library, its model format and the model.
+- What this project did: a `ctypes` call into the library's C API.
+  text2tashkeel downloads the prebuilt library and the model from the
+  pinned commit and contains no BARQ code.
+
 ## The benchmark corpus
 
 [`TigreGotico/arabic_diacritized_text`](https://huggingface.co/datasets/TigreGotico/arabic_diacritized_text)
@@ -88,9 +110,14 @@ under their respective upstream licenses and authors as listed above (the
 `bilstm` and `libtashkeel` weights are MIT, both Apache-2.0-compatible).
 See each source for details before redistribution.
 
+`rawi-fasih` and `barq` are GPL-3.0 and are not in the wheel. A program
+that ships them, or that ships a product built on the `barq` library, must
+meet the GPL-3.0 terms.
+
 If you use this project in research or a product, credit the model authors
-above: TigreGotico for the rawi family, Zain Mahmood for `bilstm`, and
-Musharraf Omer for `libtashkeel`.
+above: TigreGotico for the rawi family, Zain Mahmood for `bilstm`,
+Musharraf Omer for `libtashkeel`, Riad Assoum for `rawi-fasih`, and
+PlanetBlindTech for `barq`.
 
 ---
 [← Glossary](06-glossary.md) · [Home](index.md) · [Next →](08-models-and-benchmarks.md)

@@ -10,6 +10,8 @@ rawi          — BiLSTM, 73 classes (rich combos), full char vocab.
                 Source: huggingface.co/TigreGotico/rawi
 libtashkeel   — char+hint encoder, 15 targets, length-masked.
                 Source: github.com/mush42/libtashkeel (Musharraf Omer)
+barq          — native library (statistical decoder + quantized neural model).
+                Source: github.com/PlanetBlindTech/barq (GPL-3.0), see _external.py
 
 Every backend exposes `.diacritize(text) -> str`.
 """
@@ -25,6 +27,8 @@ from pathlib import Path
 
 import numpy as np
 import onnxruntime as ort
+
+from text2tashkeel import _external
 
 _MODELS_DIR = Path(__file__).parent / "models"
 
@@ -644,6 +648,13 @@ _REGISTRY = {
     "rawi-ensemble": lambda p: _StitchedEnsembleBackend(
         _model_path("rawi_ensemble.int8.onnx"), _model_path("rawi_v2.vocab.json"), p
     ),
+    # Third-party, GPL-3.0, downloaded on first use (text2tashkeel/_external.py).
+    # rawi-fasih is rawi-v3 fine-tuned for the Fasih voices; it keeps the rawi vocab
+    # and the `gated_cls` output of the stitched ensemble.
+    "rawi-fasih": lambda p: _StitchedEnsembleBackend(
+        _external.fetch("rawi_fasih.onnx"), _model_path("rawi_v2.vocab.json"), p
+    ),
+    "barq": lambda p: _external.BarqBackend(),
 }
 
 DEFAULT_MODEL = "rawi-ensemble"
@@ -655,6 +666,9 @@ BUNDLED = frozenset({
     "bilstm-int8", "rawi-int8", "rawi-v2-int8", "rawi-v3-int8", "rawi-ensemble",
     "bilstm-int8+rawi-int8", "rawi-v2-int8+rawi-int8", "rawi-v2-int8+rawi-v3-int8",
 })
+
+# Third-party models that download from their upstream repository on first use.
+EXTERNAL = frozenset({"rawi-fasih", "barq"})
 
 # Architecture name → backend factory for register_model(). A model trained on a
 # different corpus typically reuses the rawi single-head ("rawi") or two-head

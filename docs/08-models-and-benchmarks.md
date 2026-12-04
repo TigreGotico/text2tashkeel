@@ -23,6 +23,8 @@ quantizations:
 | `rawi` | ~9.8 MB | BiLSTM V1, 73-class (over-marks) | [TigreGotico/rawi](https://huggingface.co/TigreGotico/rawi) |
 | `rawi-int8` | ~2.5 MB | same, INT8 (lossless) | quantized here |
 | `libtashkeel` | ~4.8 MB | char+hint encoder, length-masked | [mush42/libtashkeel](https://github.com/mush42/libtashkeel) |
+| `rawi-fasih` | ~9.8 MB | rawi-v3 fine-tuned on modern text, class output | [riadassoum/Fasih](https://github.com/riadassoum/Fasih) (GPL-3.0, downloads on first use) |
+| `barq` | ~5.5 MB model, ~0.7 MB library | statistical and morphological decoder with a quantized neural model, native code | [PlanetBlindTech/barq](https://github.com/PlanetBlindTech/barq) (GPL-3.0, downloads on first use) |
 
 Gated ensembles are also available, named `gate(+gate)+value` (the last
 model is the value model and decides which mark, the rest are gates and

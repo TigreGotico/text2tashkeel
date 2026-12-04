@@ -7,7 +7,7 @@ of bare text — several readings can be valid — so the models legitimately di
 Run:  python examples/02_choose_a_model.py
 """
 
-from text2tashkeel import Diacritizer, available_models
+from text2tashkeel import EXTERNAL, Diacritizer, available_models
 
 print("available models:", available_models())
 print()
@@ -18,7 +18,7 @@ sentences = [
 ]
 
 # Build each once.
-models = {name: Diacritizer(name) for name in available_models()}
+models = {name: Diacritizer(name) for name in available_models() if name not in EXTERNAL}
 
 for s in sentences:
     print("input:", s)

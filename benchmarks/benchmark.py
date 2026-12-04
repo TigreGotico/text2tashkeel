@@ -23,7 +23,7 @@ from __future__ import annotations
 import argparse
 import time
 import unicodedata
-from text2tashkeel import Diacritizer, available_models
+from text2tashkeel import EXTERNAL, Diacritizer, available_models
 from text2tashkeel._models import _STRIP
 
 # ── Metrics (vendored from diacritize.evaluate, MIT, Z-Mahmood) ─────────────
@@ -143,7 +143,8 @@ def main() -> None:
                     help="max sentences per split (-1 = full split)")
     ap.add_argument("--max-len", type=int, default=400)
     ap.add_argument("--splits", nargs="+", default=["test", "val", "train"])
-    ap.add_argument("--models", nargs="+", default=available_models())
+    ap.add_argument("--models", nargs="+",
+                    default=[m for m in available_models() if m not in EXTERNAL])
     args = ap.parse_args()
 
     print("loading models:", args.models, flush=True)

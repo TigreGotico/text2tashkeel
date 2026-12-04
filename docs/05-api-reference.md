@@ -17,7 +17,8 @@ The model names you can pass to `Diacritizer`:
  'bilstm+libtashkeel+rawi-int8', 'rawi-v2+rawi', 'rawi-v2+rawi-int8',
  'rawi-v2-int8+rawi-int8',
  'rawi-v2+rawi-v3', 'rawi-v2-int8+rawi-v3-int8',
- 'rawi-ensemble']
+ 'rawi-ensemble',
+ 'rawi-fasih', 'barq']
 ```
 
 Gated-ensemble names spell out the combination: `gate(+gate)+value`. The
@@ -33,6 +34,10 @@ offline with no download. The fp32 variants are fetched from Hugging Face
 on first use when the `hf` extra is installed (`pip install
 text2tashkeel[hf]`). Without it, requesting one raises a
 `FileNotFoundError` naming the model's Hugging Face repo.
+
+`text2tashkeel.EXTERNAL` is the set of third-party names, `rawi-fasih` and
+`barq`. They download from their GitHub repositories on first use; see
+[Third-party models](12-install-models-cli.md#third-party-models).
 
 ## `text2tashkeel.register_model(name, onnx_path, vocab_path=None, *, arch="rawi", threshold=0.5)`
 
