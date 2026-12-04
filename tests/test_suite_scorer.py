@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -182,3 +183,64 @@ def test_run_scores_the_bundled_default_model_and_names_its_files(tmp_path, monk
     assert result["speed"]["box"] == "unnamed" and result["speed"]["cpu"]
     assert result["der_aligned"] == result["der"]["value"]
     json.dumps(result)
+
+
+def test_with_any_reference_the_closest_form_of_a_gold_word_counts():
+    gold = "عَنْ/عَنِ الْعَرْشِ"
+    _some(suite.score("عَنِ الْعَرْشِ", gold, any_reference=True), letters=7, words=2, err=0, word_err=0)
+    _some(suite.score("عَنَ الْعَرْشِ", gold, any_reference=True), err=1, word_err=1, word_core_err=0)
+    assert suite.bare_input(gold, True) == "عَنْ الْعَرْشِ"
+    _some(suite.score("عَنِ الْعَرْشِ", suite.bare_input(gold, True)), err=1)
+
+
+def _sets():
+    sys.path.insert(0, str(Path(suite.__file__).parent))
+    import sets
+    return sets
+
+
+def test_the_set_readers_drop_headings_blank_lines_and_verse_numbers():
+    sets = _sets()
+    assert sets._lines("# heading\nأَ بَ\n  \n\nتَ\n") == ["أَ بَ", "تَ"]
+    assert sets._first_reference("عَنْ/عَنِ الْعَرْشِ\n") == ["عَنْ الْعَرْشِ"]
+    assert sets._tanzil("1|1|بِسْمِ اللَّهِ\n114|6|مِنَ الْجِنَّةِ\n\n# Tanzil notice\n") == ["بِسْمِ اللَّهِ", "مِنَ الْجِنَّةِ"]
+
+
+def test_load_checks_the_sha256_and_the_number_of_sentences(tmp_path, monkeypatch):
+    import hashlib
+    import io
+
+    sets = _sets()
+    data = "# h\nكَتَبَ\nذَهَبَ\n".encode()
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    calls = []
+
+    def urlopen(request, timeout):
+        calls.append(request.full_url)
+        return io.BytesIO(data)
+
+    monkeypatch.setattr(sets.urllib.request, "urlopen", urlopen)
+    good = sets.RegressionSet("https://example.org/set.txt", hashlib.sha256(data).hexdigest(), sets._lines, 2, "x", "no")
+    monkeypatch.setitem(sets.SETS, "tiny", good)
+    assert sets.load("tiny") == (good, ["كَتَبَ", "ذَهَبَ"])
+    assert sets.load("tiny")[1] == ["كَتَبَ", "ذَهَبَ"] and calls == ["https://example.org/set.txt"]
+    monkeypatch.setitem(sets.SETS, "tiny", sets.RegressionSet(good.url, "0" * 64, sets._lines, 2, "x", "no"))
+    with pytest.raises(ValueError, match="sha256 of the download"):
+        sets.load("tiny")
+    monkeypatch.setitem(sets.SETS, "tiny", sets.RegressionSet(good.url, good.sha256, sets._lines, 3, "x", "no"))
+    with pytest.raises(ValueError, match="2 sentences, expected 3"):
+        sets.load("tiny")
+    result = None
+    monkeypatch.setitem(sets.SETS, "tiny", good)
+    result = suite.run("tiny", None, "rawi-ensemble")
+    assert result["set"] == {"name": "tiny", "sha256": good.sha256, "url": good.url, "licence": "x",
+                             "in_rawi_training": "no", "sentences": 2}
+
+
+def test_each_listed_set_has_a_pinned_url_and_a_sha256():
+    sets = _sets()
+    assert sorted(sets.SETS) == ["catt-gt", "quran-simple", "wikinews-2014", "wikinews-2024",
+                                 "wikinews-2024-any-reference"]
+    for name, s in sets.SETS.items():
+        assert len(s.sha256) == 64 and s.sentences > 0 and s.in_rawi_training in ("no", "partly", "yes"), name
+    assert [s.any_reference for s in sets.SETS.values()].count(True) == 1

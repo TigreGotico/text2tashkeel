@@ -27,6 +27,26 @@ The file name ends with a digest of the model files, so two revisions of one mod
 
 The scorer removes each combining mark from the sentence, Quranic signs included, and gives the bare text to the model. The run sets `TT_ORT_THREADS=1`, so each ONNX model has one onnxruntime thread. On Linux the main thread also stays on one CPU. With `--limit N` the file name has `first N` after the set name.
 
+## The listed sets
+
+`--set` also takes the name of a set from `benchmarks/sets.py`, with no file. The scorer downloads the set from its source at a pinned commit or address, checks the sha256, and keeps the file in the text2tashkeel cache. No set is in this repository.
+
+| Name | Source | Sentences | Licence | In the rawi training corpus |
+| :--- | :--- | ---: | :--- | :--- |
+| `catt-gt` | CATT benchmark, `abjadai/catt` | 742 | Apache-2.0 | no |
+| `wikinews-2024` | WikiNews 2024, `qcri/advancing-arabic-diacritization` (Mohamed & Mubarak 2025), first reference of each word | 356 | none stated; the articles are from Wikinews, CC BY-SA 4.0 | no |
+| `wikinews-2024-any-reference` | the same file, each reference of a word is correct | 356 | the same | no |
+| `quran-simple` | Tanzil Project, Simple text 1.1, tanzil.net | 6,236 | CC BY 3.0; the text must not change | no |
+| `wikinews-2014` | WikiNews 2014, the same QCRI repository (Darwish et al. 2017) | 393 | none stated; the articles are from Wikinews, CC BY-SA 4.0 | partly |
+
+```bash
+python benchmarks/suite.py run --set catt-gt --model rawi-ensemble --out results/
+```
+
+The JSON file records the address, the licence and the training note of the set. A set in the training corpus of a model measures memory, not quality: read each score with that note.
+
+In a set with more than one reference, a gold word is `form/form/...`. The model gets the first form without marks. The totals come from the first form, and the errors from the form with the fewest errors.
+
 ## How a letter is scored
 
 - Only Arabic letters in U+0600 to U+06FF count. Digits, Latin text, punctuation and presentation forms do not.

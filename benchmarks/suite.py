@@ -42,6 +42,11 @@ def strip_marks(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFC", text) if unicodedata.category(c) != "Mn")
 
 
+def bare_input(gold: str, any_reference: bool) -> str:
+    """*gold* with the first form of each `form/form/...` word."""
+    return " ".join(w.split("/")[0] for w in gold.split()) if any_reference else gold
+
+
 def _is_letter(c: str) -> bool:
     return "؀" <= c <= "ۿ" and unicodedata.category(c) == "Lo"
 
@@ -69,15 +74,21 @@ def _words(text: str) -> list[list[tuple[str, str, bool]]]:
     return [w for w in map(_word, unicodedata.normalize("NFC", text).split()) if w]
 
 
-def score(pred: str | None, gold: str) -> dict[str, int]:
+def score(pred: str | None, gold: str, any_reference: bool = False) -> dict[str, int]:
     """Counts for one sentence. *pred* is None when the model raised.
+
+    With *any_reference* a gold word can be `form/form/...`: the totals come from the
+    first form, and the errors from the form with the fewest errors.
 
     A letter is correct when its marks equal the gold marks. The dagger alef and a
     hamza on an alef, waw or ya are not marks here: they have their own counts. When the
     letters of *pred* are not the letters of *gold*, each letter and word is an error.
     """
     n = dict.fromkeys(COUNTS, 0)
-    gold_words = _words(gold)
+    tokens = unicodedata.normalize("NFC", gold).split()
+    forms = [[w for w in map(_word, token.split("/") if any_reference else [token]) if w] for token in tokens]
+    forms = [f for f in forms if f]
+    gold_words = [f[0] for f in forms]
     n["words"] = len(gold_words)
     n["letters"] = sum(map(len, gold_words))
     n["core_letters"] = n["letters"] - n["words"]
@@ -95,7 +106,9 @@ def score(pred: str | None, gold: str) -> dict[str, int]:
         n["core_err"], n["marked_err"] = n["core_letters"], n["marked"]
         n["word_err"] = n["word_core_err"] = n["words"]
         return n
-    for pw, gw in zip(pred_words, gold_words):
+    for pw, same_word in zip(pred_words, forms):
+        same_word = [gw for gw in same_word if len(gw) == len(pw)]
+        gw = min(same_word, key=lambda gw: sum(pm != gm for (_, pm, _), (_, gm, _) in zip(pw, gw)))
         wrong = [pm != gm for (_, pm, _), (_, gm, _) in zip(pw, gw)]
         n["err"] += sum(wrong)
         n["sukun_free_err"] += sum(pm.replace(SUKUN, "") != gm.replace(SUKUN, "")
@@ -199,12 +212,25 @@ def model_files(name: str) -> list[dict]:
             for f in dict.fromkeys(files)]
 
 
-def run(set_name: str, set_path: str, model_name: str, limit: int = 0) -> dict:
-    """Score *model_name* on the set, with one onnxruntime thread, on Linux on one CPU."""
+def run(set_name: str, set_path: str | None, model_name: str, limit: int = 0) -> dict:
+    """Score *model_name* on the set, with one onnxruntime thread, on Linux on one CPU.
+
+    Without *set_path*, *set_name* is a key of `sets.SETS`.
+    """
     import text2tashkeel
     from text2tashkeel import _models
 
-    gold = [line.strip() for line in Path(set_path).read_text("utf-8").splitlines() if line.strip()]
+    if set_path:
+        gold = [line.strip() for line in Path(set_path).read_text("utf-8").splitlines() if line.strip()]
+        about = {"sha256": _sha256(set_path)}
+        any_reference = False
+    else:
+        import sets
+
+        known, gold = sets.load(set_name)
+        about = {"sha256": known.sha256, "url": known.url, "licence": known.licence,
+                 "in_rawi_training": known.in_rawi_training}
+        any_reference = known.any_reference
     gold = gold[:limit] if limit > 0 else gold
     cpus = os.sched_getaffinity(0) if hasattr(os, "sched_setaffinity") else None
     if cpus:   # before the model loads, so that its runtime sizes its thread pool for one CPU
@@ -220,11 +246,11 @@ def run(set_name: str, set_path: str, model_name: str, limit: int = 0) -> dict:
         for sentence in gold:
             start = time.perf_counter()
             try:
-                pred = model.diacritize(strip_marks(sentence))
+                pred = model.diacritize(strip_marks(bare_input(sentence, any_reference)))
             except Exception:   # noqa: BLE001  a model that raises on a sentence is a result, not a stop
                 pred = None
             ms.append((time.perf_counter() - start) * 1000)
-            counts = score(pred, sentence)
+            counts = score(pred, sentence, any_reference)
             rows.append([counts[k] for k in COUNTS])
     finally:
         if cpus:
@@ -235,7 +261,7 @@ def run(set_name: str, set_path: str, model_name: str, limit: int = 0) -> dict:
             os.environ["TT_ORT_THREADS"] = ort_threads
         _models._build.cache_clear()   # no one-thread session stays for a later caller
     return {
-        "set": {"name": set_name, "sha256": _sha256(set_path), "sentences": len(gold)},
+        "set": {"name": set_name, **about, "sentences": len(gold)},
         "model": {"name": model_name, "files": files, "bytes": sum(f["bytes"] for f in files)},
         "text2tashkeel": text2tashkeel.__version__,
         "bootstrap": {"draws": DRAWS, "seed": SEED},
@@ -252,7 +278,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
-    r.add_argument("--set", required=True, metavar="NAME=FILE")
+    r.add_argument("--set", required=True, metavar="NAME[=FILE]",
+                   help="a set of benchmarks/sets.py, or a name and a file with one sentence on each line")
     r.add_argument("--model", required=True)
     r.add_argument("--out", default=".")
     r.add_argument("--limit", type=int, default=0, help="score only the first N sentences")
@@ -265,7 +292,7 @@ def main() -> None:
         print(json.dumps(compare(a, b), indent=1, ensure_ascii=False))
         return
     name, _, path = args.set.partition("=")
-    result = run(name, path, args.model, args.limit)
+    result = run(name, path or None, args.model, args.limit)
     digest = hashlib.sha256("".join(f["sha256"] for f in result["model"]["files"]).encode()).hexdigest()[:8]
     part = f"__first{args.limit}" if args.limit > 0 else ""
     out = Path(args.out) / f"{name}{part}__{args.model}__{result['text2tashkeel']}__{digest}.json"
