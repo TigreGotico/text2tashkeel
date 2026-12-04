@@ -2,8 +2,8 @@
 
     python tools/loom/export_rawi_loom.py rawi_ensemble.f16.gguf --quantize F16
 
-The PyTorch checkpoints come from TigreGotico/rawi-v2 and TigreGotico/rawi-v3. The GGUF holds 12 graphs
-(per network: embedding, 2 BiLSTM layers x 2 directions, head) and a Lua driver whose
+The PyTorch checkpoints come from TigreGotico/rawi-v2 and TigreGotico/rawi-v3. The GGUF holds 16 graphs
+(per network: embedding, 2 BiLSTM layers x (input projection, 2 directions), head) and a Lua driver whose
 `infer({tokens = ids})` returns T x 75 `gated_logits`, row-major. argmax per character is the
 rawi-ensemble class. Needs `pip install text2tashkeel[loom]` and loom-exporter.
 """
@@ -27,8 +27,6 @@ from torch import nn
 
 HERE = Path(__file__).parent
 MAX_LEN = 4096
-STEPPED = "loom.run_bi_recurrent_and_retain"
-FUSED = "loom.run_bi_lstm_and_retain"
 
 
 class _Rawi(nn.Module):
@@ -102,7 +100,7 @@ class RawiEnsembleExportConfig(BaseMultiPhaseModelExportConfig):
                             dummy_inputs=(torch.randint(2, 200, (1, t), dtype=torch.int32),),
                             mil_inputs=[ct.TensorType(name="tokens", dtype=np.int32,
                                                       shape=(1, ct.RangeDim(1, MAX_LEN)))]),
-                RecurrentPhase(name=f"{p}_lstm", module=m.lstm, number_layers=True),
+                RecurrentPhase(name=f"{p}_lstm", module=m.lstm, number_layers=True, project_input=True),
                 ExportPhase(name=f"{p}_{hname}", wrapper=_Head(head).eval(), root_axis="n_tokens",
                             dummy_inputs=(torch.randn(1, t, 512),),
                             mil_inputs=[ct.TensorType(name="lstm_out", dtype=np.float32,
@@ -132,7 +130,7 @@ class RawiEnsembleExportConfig(BaseMultiPhaseModelExportConfig):
                     forward_topology=fwd, backward_topology=f"{p}_lstm_l{layer}_bwd",
                     out_var=f"{p}_lstm_{layer}_gen", sequence=OutputRef(prev), seq_len=n,
                     input_dim=m.lstm.input_size if layer == 0 else 2 * m.lstm.hidden_size,
-                    hidden_dim=m.lstm.hidden_size))
+                    hidden_dim=m.lstm.hidden_size, input_topology=f"{p}_lstm_l{layer}_input"))
                 prev = fwd
             comps.append(SubgraphCallComponent(topology=f"{p}_{hname}", outputs=(outvar,), length=n,
                                                inputs={"lstm_out": OutputRef(prev)}))
@@ -140,37 +138,6 @@ class RawiEnsembleExportConfig(BaseMultiPhaseModelExportConfig):
                                  defines=("gated_logits",)))
         comps.append(DriverReturn(values=("gated_logits",)))
         return comps
-
-
-def use_fused_lstm(path: str) -> int:
-    """Rewrite the driver's per-timestep BiLSTM calls to the one-graph binding (loom.cpp#144), for a
-    loom-exporter that still emits the per-timestep call. Returns the number of calls rewritten."""
-    import gguf
-
-    reader = gguf.GGUFReader(path)
-    field_ = reader.fields["model.driver_script"]
-    script = bytes(field_.parts[field_.data[0]]).decode()
-    n = script.count(STEPPED)
-    if n == 0:
-        return 0
-    tmp = path + ".tmp"
-    writer = gguf.GGUFWriter(tmp, arch=None)
-    for key, f in reader.fields.items():
-        if key.startswith("GGUF."):
-            continue
-        if f.types[0] != gguf.GGUFValueType.STRING:
-            raise ValueError(f"{key}: only string metadata is expected in a loom GGUF")
-        value = bytes(f.parts[f.data[0]]).decode()
-        writer.add_string(key, value.replace(STEPPED, FUSED) if key == "model.driver_script" else value)
-    for t in reader.tensors:
-        writer.add_tensor(t.name, t.data, raw_shape=list(reversed([int(x) for x in t.shape])),
-                          raw_dtype=t.tensor_type)
-    writer.write_header_to_file()
-    writer.write_kv_data_to_file()
-    writer.write_tensors_to_file()
-    writer.close()
-    Path(tmp).replace(path)
-    return n
 
 
 def main() -> None:
@@ -181,7 +148,6 @@ def main() -> None:
     cfg = RawiEnsembleExportConfig(output_path=args.out)
     cfg.quantize = args.quantize
     print(cfg.export())
-    print(f"{use_fused_lstm(args.out)} BiLSTM call(s) rewritten to {FUSED}")
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(rawi_loom_host CXX)
 set(CMAKE_CXX_STANDARD 17)
-set(LOOM_CPP "" CACHE PATH "loom.cpp checkout with loom.run_bi_lstm_and_retain")
+set(LOOM_CPP "" CACHE PATH "loom.cpp checkout")
 if(NOT LOOM_CPP)
     message(FATAL_ERROR "set -DLOOM_CPP=/path/to/loom.cpp")
 endif()
