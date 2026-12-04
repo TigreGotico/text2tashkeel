@@ -24,11 +24,12 @@ MARKS = {chr(c) for c in range(0x64B, 0x653)}   # tanwin, short vowels, shadda, 
 SHADDA = "ّ"
 DAGGER = "ٰ"
 HAMZA_FOLD = str.maketrans("أإآٱؤئ", "ااااوي")
-COUNTS = ("letters", "err", "core_letters", "core_err", "marked", "marked_err",
+COUNTS = ("letters", "err", "sukun_free_err", "core_letters", "core_err", "marked", "marked_err",
           "words", "word_err", "word_core_err", "gold_dagger", "pred_dagger", "dagger_hit",
           "letter_changed", "misaligned", "crashed")
 # metric → (errors, total)
-RATES = {"der": ("err", "letters"), "der_no_case_ending": ("core_err", "core_letters"),
+RATES = {"der": ("err", "letters"), "der_sukun_free": ("sukun_free_err", "letters"),
+         "der_no_case_ending": ("core_err", "core_letters"),
          "der_marked": ("marked_err", "marked"),
          "wer": ("word_err", "words"), "wer_no_case_ending": ("word_core_err", "words")}
 SEED, DRAWS = 0, 1000
