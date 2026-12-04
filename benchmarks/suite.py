@@ -271,12 +271,12 @@ def main() -> None:
     out = Path(args.out) / f"{name}{part}__{args.model}__{result['text2tashkeel']}__{digest}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, ensure_ascii=False), "utf-8")
-    print(f"{out}: {result['set']['sentences']} sentences, {result['counts']['letters']} letters, "
+    counts, aligned = result["counts"], result["der_aligned"]
+    print(f"{out}: {result['set']['sentences']} sentences, {counts['letters']} letters, "
           + ", ".join(f"{m} {result[m]['value']:.2%}" for m in RATES)
-          + (f", der on aligned sentences {result['der_aligned']:.2%}" if result["der_aligned"] is not None else "")
-          f", misaligned {result['counts']['misaligned']} "
-          f"({result['counts']['misaligned'] / max(result['set']['sentences'], 1):.2%}), crashed {result['counts']['crashed']}, "
-          f"median {result['speed']['median_ms']:.1f} ms")
+          + (f", der on aligned sentences {aligned:.2%}" if aligned is not None else "")
+          + f", misaligned {counts['misaligned']} ({counts['misaligned'] / max(result['set']['sentences'], 1):.2%})"
+          f", crashed {counts['crashed']}, median {result['speed']['median_ms']:.1f} ms")
 
 
 if __name__ == "__main__":
