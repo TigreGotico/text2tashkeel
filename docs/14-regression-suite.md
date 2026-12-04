@@ -32,7 +32,7 @@ The scorer removes the marks from each sentence and gives the bare text to the m
 - A gold letter with no mark is correct only when the model gives it no mark.
 - The dagger alef is not a mark here. `gold_dagger`, `pred_dagger` and `dagger_hit` count it.
 - A hamza that the model puts on an alef, waw or ya is not an error. `letter_changed` counts these letters.
-- When the model returns other letters than the gold sentence has, each letter and word of the sentence is an error, and `misaligned` counts the sentence.
+- When the model returns other letters than the gold sentence has, each letter and word of the sentence is an error in each metric, and `misaligned` counts the sentence. The line that `run` prints gives this count and its share.
 - When the model raises an exception, each letter and word of the sentence is an error, and `crashed` counts the sentence.
 
 ## The metrics
@@ -40,6 +40,7 @@ The scorer removes the marks from each sentence and gives the bare text to the m
 | Key | Meaning |
 | :--- | :--- |
 | `der` | Letters with wrong marks, divided by all letters. |
+| `der_sukun_free` | `der` where a sukun and no mark are the same. Sets differ in where they write the sukun. |
 | `der_no_case_ending` | The same without the last letter of each word. |
 | `der_marked` | The same on the letters that have a gold mark. Use it when the set is only partly vowelled. |
 | `wer` | Words with one or more wrong letters, divided by all words. |
@@ -55,7 +56,7 @@ Each metric has a `value` and a `ci95`: the 2.5 and 97.5 percentiles of 1,000 bo
 | `model` | Name, and each model file with its size and sha256. |
 | `text2tashkeel` | The package version. |
 | `counts` | The totals of each column. |
-| `speed` | Median and 90th percentile of the time for one sentence in milliseconds, and letters for each second. |
+| `speed` | The host name and CPU model, then the median and 90th percentile of the time for one sentence in milliseconds, and letters for each second. |
 | `columns`, `sentences` | The counts of each sentence, for a paired comparison. |
 
 `compare` gives, for each metric, the difference of the second file from the first with a paired bootstrap interval. It also gives an exact McNemar test on the sentences that only one of the two models got fully correct.

@@ -13,6 +13,7 @@ import hashlib
 import json
 import math
 import os
+import platform
 import statistics
 import time
 import unicodedata
@@ -22,6 +23,7 @@ import numpy as np
 
 MARKS = {chr(c) for c in range(0x64B, 0x653)}   # tanwin, short vowels, shadda, sukun
 SHADDA = "ّ"
+SUKUN = "ْ"
 DAGGER = "ٰ"
 HAMZA_FOLD = str.maketrans("أإآٱؤئ", "ااااوي")
 COUNTS = ("letters", "err", "sukun_free_err", "core_letters", "core_err", "marked", "marked_err",
@@ -88,12 +90,15 @@ def score(pred: str | None, gold: str) -> dict[str, int]:
 
     if letters(pred_words) != letters(gold_words):
         n["misaligned"] = int(pred is not None)
-        n["err"], n["core_err"], n["marked_err"] = n["letters"], n["core_letters"], n["marked"]
+        n["err"] = n["sukun_free_err"] = n["letters"]
+        n["core_err"], n["marked_err"] = n["core_letters"], n["marked"]
         n["word_err"] = n["word_core_err"] = n["words"]
         return n
     for pw, gw in zip(pred_words, gold_words):
         wrong = [pm != gm for (_, pm, _), (_, gm, _) in zip(pw, gw)]
         n["err"] += sum(wrong)
+        n["sukun_free_err"] += sum(pm.replace(SUKUN, "") != gm.replace(SUKUN, "")
+                                   for (_, pm, _), (_, gm, _) in zip(pw, gw))
         n["core_err"] += sum(wrong[:-1])
         n["marked_err"] += sum(w for w, (_, gm, _) in zip(wrong, gw) if gm)
         n["word_err"] += any(wrong)
@@ -158,6 +163,15 @@ def _sha256(path: str | Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def _cpu_model() -> str:
+    info = Path("/proc/cpuinfo")
+    if info.exists():
+        for line in info.read_text().splitlines():
+            if line.startswith("model name"):
+                return line.split(":", 1)[1].strip()
+    return platform.processor()
+
+
 def model_files(name: str) -> list[dict]:
     """The model files that the backend of *name* opens."""
     from text2tashkeel import _external, _models
@@ -211,7 +225,7 @@ def run(set_name: str, set_path: str, model_name: str, limit: int = 0) -> dict:
         "text2tashkeel": text2tashkeel.__version__,
         "bootstrap": {"draws": DRAWS, "seed": SEED},
         **summarize(rows),
-        "speed": {"one_cpu": bool(cpus), "median_ms": statistics.median(ms) if ms else 0.0,
+        "speed": {"host": platform.node(), "cpu": _cpu_model(), "one_cpu": bool(cpus), "median_ms": statistics.median(ms) if ms else 0.0,
                   "p90_ms": float(np.percentile(ms, 90)) if ms else 0.0,
                   "letters_per_second": sum(r[0] for r in rows) / (sum(ms) / 1000) if ms else 0.0},
         "columns": list(COUNTS),
@@ -242,7 +256,8 @@ def main() -> None:
     out.write_text(json.dumps(result, ensure_ascii=False), "utf-8")
     print(f"{out}: {result['set']['sentences']} sentences, {result['counts']['letters']} letters, "
           + ", ".join(f"{m} {result[m]['value']:.2%}" for m in RATES)
-          + f", misaligned {result['counts']['misaligned']}, crashed {result['counts']['crashed']}, "
+          + f", misaligned {result['counts']['misaligned']} "
+          f"({result['counts']['misaligned'] / max(result['set']['sentences'], 1):.2%}), crashed {result['counts']['crashed']}, "
           f"median {result['speed']['median_ms']:.1f} ms")
 
 

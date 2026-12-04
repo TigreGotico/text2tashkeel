@@ -35,6 +35,11 @@ def test_a_missing_mark_is_an_error_and_an_added_mark_on_a_bare_letter_too():
     _some(suite.score("كَتَبَ", "كتب"), err=3, marked=0, marked_err=0)
 
 
+def test_sukun_and_no_mark_are_the_same_only_in_the_sukun_free_count():
+    _some(suite.score("مِن", "مِنْ"), err=1, sukun_free_err=0)
+    _some(suite.score("مَنْ", "مِن"), err=2, sukun_free_err=1)
+
+
 def test_text_that_is_not_arabic_is_not_scored():
     _some(suite.score("abc 123 كَتَبَ .", "abc 123 كَتَبَ ."), letters=3, words=1, err=0)
 
@@ -52,7 +57,7 @@ def test_a_restored_hamza_is_a_changed_letter_and_no_mark_error():
 
 def test_other_letters_make_each_letter_and_word_an_error():
     _some(suite.score("ذَهَبَ الْمَدْرَسَةُ", "ذَهَبَ الْمَدْرَسَهُ"),
-          letters=10, err=10, core_err=8, words=2, word_err=2, word_core_err=2, misaligned=1, crashed=0)
+          letters=10, err=10, sukun_free_err=10, core_err=8, words=2, word_err=2, word_core_err=2, misaligned=1, crashed=0)
 
 
 def test_a_model_that_raised_is_crashed_and_all_wrong():
@@ -101,4 +106,5 @@ def test_run_scores_the_bundled_default_model_and_names_its_files(tmp_path):
     assert result["model"]["bytes"] == sum(f["bytes"] for f in result["model"]["files"]) > 1_000_000
     assert len(result["sentences"]) == 2 and len(result["sentences"][0]) == len(suite.COUNTS)
     assert result["speed"]["median_ms"] > 0
+    assert result["speed"]["host"] and result["speed"]["cpu"]
     json.dumps(result)
