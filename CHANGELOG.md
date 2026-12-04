@@ -1,8 +1,20 @@
 # Changelog
 
+## [1.3.0a1](https://github.com/TigreGotico/text2tashkeel/tree/1.3.0a1) (2026-12-04)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/1.2.0a1...1.3.0a1)
+
+**Merged pull requests:**
+
+- feat: one scorer for regression sets, with intervals and a paired comparison [\#42](https://github.com/TigreGotico/text2tashkeel/pull/42) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.2.0a1](https://github.com/TigreGotico/text2tashkeel/tree/1.2.0a1) (2026-12-04)
 
-[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/1.1.0a2...1.2.0a1)
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/1.1.1a1...1.2.0a1)
+
+## [1.1.1a1](https://github.com/TigreGotico/text2tashkeel/tree/1.1.1a1) (2026-12-04)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/1.1.0a2...1.1.1a1)
 
 **Merged pull requests:**
 
