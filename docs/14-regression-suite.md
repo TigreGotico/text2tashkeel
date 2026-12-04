@@ -25,7 +25,33 @@
 
 The file name ends with a digest of the model files, so two revisions of one model do not write the same file.
 
-The scorer removes each combining mark from the sentence, Quranic signs included, and gives the bare text to the model. The run sets `TT_ORT_THREADS=1`, so each ONNX model has one onnxruntime thread. On Linux the main thread also stays on one CPU. With `--limit N` the file name has `first N` after the set name.
+The scorer removes each combining mark from the sentence, Quranic signs included, and gives the bare text to the model. The run sets `TT_ORT_THREADS=1`, so each ONNX model has one onnxruntime thread. On Linux the main thread also stays on one CPU. With `--limit N` the file name has `__firstN` after the set name.
+
+## The listed sets
+
+`--set` also takes the name of a set from `benchmarks/sets.py`, with no file. The scorer downloads the set from its source at a pinned commit or address, checks the sha256 (for the Tanzil file, the sha256 of the verses, because its notice carries the year of the download), and keeps the file in the text2tashkeel cache. Only the ClArTTS test text is in the repository (`benchmarks/data/`, with its notice), because its licence permits a copy.
+
+| Name | Source | Sentences | Licence | In the rawi training corpus |
+| :--- | :--- | ---: | :--- | :--- |
+| `catt-gt` | CATT benchmark, `abjadai/catt` | 742 | Apache-2.0 | no |
+| `wikinews-2024` | WikiNews 2024, `qcri/advancing-arabic-diacritization` (Mohamed & Mubarak 2025), first reference of each word | 356 | none stated; the articles are from Wikinews, CC BY-SA 4.0 | no |
+| `wikinews-2024-any-reference` | the same file, each reference of a word is correct | 356 | the same | no |
+| `quran-simple` | Tanzil Project, Simple text 1.1, tanzil.net | 6,236 | CC BY 3.0; the text must not change | no |
+| `wikinews-2014` | WikiNews 2014, the same QCRI repository (Darwish et al. 2017) | 393 | none stated; the articles are from Wikinews, CC BY-SA 4.0 | partly |
+| `wikinews-2014-clean` | the 274 sentences of `wikinews-2014` that share no 10-word window with the rawi training text | 274 | the same | no |
+| `clartts-test` | ClArTTS test transcripts, MBZUAI (Kulkarni et al. 2023) | 205 | CC BY 4.0 | partly |
+| `clartts-test-clean` | the 66 sentences of `clartts-test` with no shared 10-word window | 66 | CC BY 4.0 | no |
+| `ours-test-sample` | each 80th line of the test split of `TigreGotico/arabic_diacritized_text` | 10,257 | see the dataset card | yes |
+
+WikiNews 2024 has 356 sentence lines. Its references are for each word, not for each sentence. `benchmarks/data/clean-ids.json` holds the line numbers of the two clean subsets.
+
+```bash
+python benchmarks/suite.py run --set catt-gt --model rawi-ensemble --out results/
+```
+
+The JSON file records the address, the licence and the training note of the set. A set in the training corpus of a model measures memory, not quality: read each score with that note.
+
+In a set with more than one reference, a gold word is `form/form/...`. The model gets the first form without marks. The totals come from the first form, and the errors from the form with the fewest errors.
 
 ## How a letter is scored
 
@@ -60,6 +86,7 @@ Each metric has a `value` and a `ci95`: the 2.5 and 97.5 percentiles of 1,000 bo
 | `text2tashkeel` | The package version. |
 | `counts` | The totals of each column. |
 | `speed` | The box label from the environment variable `BENCH_BOX` and the CPU model, `onnxruntime_threads`, the number of threads in the process (`process_threads`), then the median and 90th percentile of the time for one sentence in milliseconds, and letters for each second. |
+| `confusion` | For each letter of an aligned sentence, one count under `gold marks > predicted marks`, for example `none > sukun`. `all` holds each letter. `alef_before_lam` holds the bare alef at the start of a word before a lam, where sets differ on the fatha of the article. |
 | `columns`, `sentences` | The counts of each sentence, for a paired comparison. |
 
 `compare` gives, for each metric, the difference of the second file from the first with a paired bootstrap interval. It also gives an exact McNemar test on the sentences that only one of the two models got fully correct.

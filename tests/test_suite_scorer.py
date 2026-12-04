@@ -144,6 +144,7 @@ def test_der_on_aligned_sentences_leaves_out_broken_sentences():
     assert suite.summarize(rows)["der_aligned"] is None
 
 
+@pytest.mark.skipif(not hasattr(os, "sched_getaffinity"), reason="CPU affinity is a Linux call")
 def test_run_builds_the_model_with_one_onnxruntime_thread_on_one_cpu_and_restores_both(tmp_path, monkeypatch):
     from text2tashkeel import _models
 
@@ -181,4 +182,173 @@ def test_run_scores_the_bundled_default_model_and_names_its_files(tmp_path, monk
     assert result["speed"]["median_ms"] > 0
     assert result["speed"]["box"] == "unnamed" and result["speed"]["cpu"]
     assert result["der_aligned"] == result["der"]["value"]
+    assert sum(result["confusion"]["all"].values()) == 18 + 3
     json.dumps(result)
+
+
+def test_with_any_reference_the_closest_form_of_a_gold_word_counts():
+    gold = "عَنْ/عَنِ الْعَرْشِ"
+    _some(suite.score("عَنِ الْعَرْشِ", gold, any_reference=True), letters=7, words=2, err=0, word_err=0)
+    _some(suite.score("عَنَ الْعَرْشِ", gold, any_reference=True), err=1, word_err=1, word_core_err=0)
+    assert suite.bare_input(gold, True) == "عَنْ الْعَرْشِ"
+    _some(suite.score("عَنِ الْعَرْشِ", suite.bare_input(gold, True)), err=1)
+
+
+def _sets():
+    return suite.load_sets()
+
+
+def test_the_set_readers_drop_headings_blank_lines_and_verse_numbers():
+    sets = _sets()
+    assert sets._lines("# heading\nأَ بَ\n  \n\nتَ\n") == ["أَ بَ", "تَ"]
+    assert sets._first_reference("عَنْ/عَنِ الْعَرْشِ\n") == ["عَنْ الْعَرْشِ"]
+    assert sets._tanzil("1|1|بِسْمِ اللَّهِ\n114|6|مِنَ الْجِنَّةِ\n\n# Tanzil notice\n") == ["بِسْمِ اللَّهِ", "مِنَ الْجِنَّةِ"]
+
+
+def test_load_checks_the_sha256_and_the_number_of_sentences(tmp_path, monkeypatch):
+    import hashlib
+    import io
+
+    sets = _sets()
+    data = "# h\nكَتَبَ\nذَهَبَ\n".encode()
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    calls = []
+
+    def urlopen(request, timeout):
+        calls.append(request.full_url)
+        return io.BytesIO(data)
+
+    monkeypatch.setattr(sets.urllib.request, "urlopen", urlopen)
+    good = sets.RegressionSet("https://example.org/set.txt", hashlib.sha256(data).hexdigest(), sets._lines, 2, "x", "no")
+    monkeypatch.setitem(sets.SETS, "tiny", good)
+    assert sets.load("tiny") == (good, ["كَتَبَ", "ذَهَبَ"])
+    assert sets.load("tiny")[1] == ["كَتَبَ", "ذَهَبَ"] and calls == ["https://example.org/set.txt"]
+    monkeypatch.setitem(sets.SETS, "tiny", sets.RegressionSet(good.url, "0" * 64, sets._lines, 2, "x", "no"))
+    with pytest.raises(ValueError, match="sha256 of the download"):
+        sets.load("tiny")
+    monkeypatch.setitem(sets.SETS, "tiny", sets.RegressionSet(good.url, good.sha256, sets._lines, 3, "x", "no"))
+    with pytest.raises(ValueError, match="2 sentences, expected 3"):
+        sets.load("tiny")
+    result = None
+    monkeypatch.setitem(sets.SETS, "tiny", good)
+    result = suite.run("tiny", None, "rawi-ensemble")
+    assert result["set"] == {"name": "tiny", "sha256": good.sha256, "url": good.url, "licence": "x",
+                             "in_rawi_training": "no", "sentences": 2}
+
+
+def test_each_listed_set_has_a_pinned_url_and_a_sha256():
+    sets = _sets()
+    assert sorted(sets.SETS) == ["catt-gt", "clartts-test", "clartts-test-clean", "ours-test-sample", "quran-simple",
+                                 "wikinews-2014", "wikinews-2014-clean", "wikinews-2024",
+                                 "wikinews-2024-any-reference"]
+    for name, s in sets.SETS.items():
+        assert len(s.sha256) == 64 and s.sentences > 0 and s.in_rawi_training in ("no", "partly", "yes"), name
+    assert [s.any_reference for s in sets.SETS.values()].count(True) == 1
+    with pytest.raises(ValueError, match="no set 'nosuch'; the sets are catt-gt"):
+        sets.load("nosuch")
+
+
+def test_load_from_eight_threads_gives_each_caller_the_whole_set(tmp_path, monkeypatch):
+    import hashlib
+    import io
+    from concurrent.futures import ThreadPoolExecutor
+
+    sets = _sets()
+    data = ("كَتَبَ\n" * 400000).encode()
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    monkeypatch.setattr(sets.urllib.request, "urlopen", lambda request, timeout: io.BytesIO(data))
+    monkeypatch.setitem(sets.SETS, "big", sets.RegressionSet(
+        "https://example.org/big.txt", hashlib.sha256(data).hexdigest(), sets._lines, 400000, "x", "no"))
+    with ThreadPoolExecutor(8) as pool:
+        assert list(pool.map(lambda _: len(sets.load("big")[1]), range(8))) == [400000] * 8
+    assert [p.name for p in (tmp_path / "text2tashkeel" / "sets").iterdir()] == [hashlib.sha256(data).hexdigest()[:12] + ".txt"]
+
+
+def test_a_set_with_a_changing_notice_is_checked_by_its_sentences(tmp_path, monkeypatch):
+    import hashlib
+    import io
+
+    sets = _sets()
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    verses = hashlib.sha256("بِسْمِ اللَّهِ\nمِنَ الْجِنَّةِ".encode()).hexdigest()
+    monkeypatch.setitem(sets.SETS, "q", sets.RegressionSet(
+        "https://example.org/q.txt", verses, sets._tanzil, 2, "x", "no", sha256_of_sentences=True))
+    for year, text in ((2026, "مِنَ الْجِنَّةِ"), (2027, "مِنَ الْجِنَّةِ")):
+        data = f"1|1|بِسْمِ اللَّهِ\n114|6|{text}\n\n# Copyright (C) 2007-{year}\n".encode()
+        monkeypatch.setattr(sets.urllib.request, "urlopen", lambda request, timeout, data=data: io.BytesIO(data))
+        (tmp_path / "text2tashkeel" / "sets" / f"{verses[:12]}.txt").unlink(missing_ok=True)
+        assert sets.load("q")[1] == ["بِسْمِ اللَّهِ", "مِنَ الْجِنَّةِ"]
+    changed = "1|1|بِسْمِ اللَّهِ\n114|6|مِنَ الْجِنَّةُ\n".encode()
+    monkeypatch.setattr(sets.urllib.request, "urlopen", lambda request, timeout: io.BytesIO(changed))
+    (tmp_path / "text2tashkeel" / "sets" / f"{verses[:12]}.txt").unlink()
+    with pytest.raises(ValueError, match="sha256 of the download"):
+        sets.load("q")
+    assert sets.SETS["quran-simple"].sha256_of_sentences
+
+
+def test_run_gives_the_model_the_first_form_and_scores_against_each_form(tmp_path, monkeypatch):
+    import hashlib
+
+    import text2tashkeel
+
+    sets = _sets()
+    data = "عَنْ/عَنِ الْعَرْشِ\n".encode()
+    (sets.DATA / "any-reference-test.txt").write_bytes(data)
+    monkeypatch.setitem(sets.SETS, "any", sets.RegressionSet(
+        "any-reference-test.txt", hashlib.sha256(data).hexdigest(), sets._lines, 1, "x", "no", any_reference=True))
+    seen = []
+
+    class Model:
+        def __init__(self, name):
+            pass
+
+        def diacritize(self, text):
+            seen.append(text)
+            return "عَنِ الْعَرْشِ"
+
+    monkeypatch.setattr(text2tashkeel, "Diacritizer", Model)
+    try:
+        result = suite.run("any", None, "rawi-ensemble")
+    finally:
+        (sets.DATA / "any-reference-test.txt").unlink()
+    assert seen[-1] == "عن العرش"
+    assert result["counts"]["letters"] == 7 and result["counts"]["err"] == 0
+
+
+def test_the_confusion_counts_gold_mark_then_predicted_mark_for_each_aligned_letter():
+    from collections import Counter
+
+    confusion = {"all": Counter(), "alef_before_lam": Counter()}
+    suite.score("اَلْبَيْتُ مِنْ", "الْبَيْتِ مِن", confusion=confusion)
+    assert confusion["all"] == {"none > fatha": 1, "sukun > sukun": 2, "fatha > fatha": 1, "kasra > damma": 1,
+                                "kasra > kasra": 1, "none > sukun": 1}
+    assert confusion["alef_before_lam"] == {"none > fatha": 1}
+    suite.score("إِلَى أَلِف", "إِلَى أَلِف", confusion=confusion)        # a hamza alef is not the article
+    assert sum(confusion["alef_before_lam"].values()) == 1
+    suite.score("كتب", "كَتَبَ", confusion=confusion)                     # aligned: three more letters
+    suite.score("كتبت", "كَتَبَ", confusion=confusion)                    # other letters: no count
+    assert sum(confusion["all"].values()) == 7 + 6 + 3
+    assert suite._label("\u0651\u064e") == "shadda+fatha" and suite._label("") == "none"
+
+
+def test_the_set_in_the_repository_loads_with_no_network_and_its_clean_subset_keeps_the_listed_lines(monkeypatch):
+    sets = _sets()
+
+    def urlopen(request, timeout):
+        raise AssertionError("a set in data/ needs no download")
+
+    monkeypatch.setattr(sets.urllib.request, "urlopen", urlopen)
+    _, whole = sets.load("clartts-test")
+    _, clean = sets.load("clartts-test-clean")
+    ids = json.loads((sets.DATA / "clean-ids.json").read_text("utf-8"))["clartts-test"]["clean_ids"]
+    assert len(whole) == 205 and len(clean) == 66 == len(set(ids))
+    assert clean[:2] == [whole[ids[0]], whole[ids[1]]] and ids == sorted(ids)
+    assert "CC BY 4.0" in (sets.DATA / "clartts-test.NOTICE.txt").read_text("utf-8")
+    other = sets.RegressionSet("clartts-test.txt", "0" * 64, sets._lines, 205, "x", "no")
+    monkeypatch.setitem(sets.SETS, "clartts-test", other)
+    with pytest.raises(ValueError, match="another sha256"):
+        sets.load("clartts-test")
+    for name in ("wikinews-2014-clean", "clartts-test-clean"):
+        known = sets.SETS[name]
+        listed = json.loads((sets.DATA / "clean-ids.json").read_text("utf-8"))[known.clean_ids]
+        assert listed["file_sha256"] == known.sha256 and len(listed["clean_ids"]) == known.sentences
