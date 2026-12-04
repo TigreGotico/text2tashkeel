@@ -28,6 +28,7 @@ def test_available_models():
         "rawi-v2+rawi", "rawi-v2+rawi-int8", "rawi-v2-int8+rawi-int8",
         "rawi-v2+rawi-v3", "rawi-v2-int8+rawi-v3-int8",
         "rawi-ensemble",
+        "rawi-fasih", "barq",
     ]
 
 

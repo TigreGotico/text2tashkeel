@@ -17,7 +17,8 @@ The model names you can pass to `Diacritizer`:
  'bilstm+libtashkeel+rawi-int8', 'rawi-v2+rawi', 'rawi-v2+rawi-int8',
  'rawi-v2-int8+rawi-int8',
  'rawi-v2+rawi-v3', 'rawi-v2-int8+rawi-v3-int8',
- 'rawi-ensemble']
+ 'rawi-ensemble',
+ 'rawi-fasih', 'barq']
 ```
 
 Gated-ensemble names spell out the combination: `gate(+gate)+value`. The
