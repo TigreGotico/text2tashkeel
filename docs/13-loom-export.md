@@ -59,4 +59,4 @@ The F16 difference comes from the F16 weights. For timings, see ADR-144 in the l
 
 ---
 
-[← Install, models and CLI](12-install-models-cli.md) · [Home](index.md)
+[← Install, models and CLI](12-install-models-cli.md) · [Home](index.md) · [Score a model on a regression set →](14-regression-suite.md)

@@ -1,0 +1,283 @@
+"""Score one model on one regression set, and compare two scored models.
+
+    python benchmarks/suite.py run --set wikinews=wikinews.txt --model rawi-ensemble --out results/
+    python benchmarks/suite.py compare results/a.json results/b.json
+
+A set is a text file with one vowelled sentence on each line. `run` writes
+`<set>__<model>__<version>__<model file digest>.json`. docs/14-regression-suite.md gives the metrics.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import os
+import platform
+import statistics
+import time
+import unicodedata
+from pathlib import Path
+
+import numpy as np
+
+MARKS = {chr(c) for c in range(0x64B, 0x653)}   # tanwin, short vowels, shadda, sukun
+SHADDA = "ّ"
+SUKUN = "ْ"
+DAGGER = "ٰ"
+HAMZA_FOLD = str.maketrans("أإآٱؤئ", "ااااوي")
+COUNTS = ("letters", "err", "sukun_free_err", "core_letters", "core_err", "marked", "marked_err",
+          "words", "word_err", "word_core_err", "gold_dagger", "pred_dagger", "dagger_hit",
+          "letter_changed", "misaligned", "crashed")
+# metric → (errors, total)
+RATES = {"der": ("err", "letters"), "der_sukun_free": ("sukun_free_err", "letters"),
+         "der_no_case_ending": ("core_err", "core_letters"),
+         "der_marked": ("marked_err", "marked"),
+         "wer": ("word_err", "words"), "wer_no_case_ending": ("word_core_err", "words")}
+SEED, DRAWS = 0, 1000
+
+
+def strip_marks(text: str) -> str:
+    """The model input: *text* in NFC with no combining mark."""
+    return "".join(c for c in unicodedata.normalize("NFC", text) if unicodedata.category(c) != "Mn")
+
+
+def _is_letter(c: str) -> bool:
+    return "؀" <= c <= "ۿ" and unicodedata.category(c) == "Lo"
+
+
+def _word(word: str) -> list[tuple[str, str, bool]]:
+    """(letter, marks, has dagger alef) for each Arabic letter of *word*."""
+    out: list[list] = []
+    keep = False
+    for c in word:
+        if c in MARKS:
+            if keep:
+                out[-1][1] += c
+        elif c == DAGGER:
+            if keep:
+                out[-1][2] = True
+        elif unicodedata.category(c) != "Mn":
+            keep = _is_letter(c)
+            if keep:
+                out.append([c, "", False])
+    return [(c, (SHADDA if SHADDA in m else "") + "".join(sorted(m.replace(SHADDA, ""))), d)
+            for c, m, d in out]
+
+
+def _words(text: str) -> list[list[tuple[str, str, bool]]]:
+    return [w for w in map(_word, unicodedata.normalize("NFC", text).split()) if w]
+
+
+def score(pred: str | None, gold: str) -> dict[str, int]:
+    """Counts for one sentence. *pred* is None when the model raised.
+
+    A letter is correct when its marks equal the gold marks. The dagger alef and a
+    hamza on an alef, waw or ya are not marks here: they have their own counts. When the
+    letters of *pred* are not the letters of *gold*, each letter and word is an error.
+    """
+    n = dict.fromkeys(COUNTS, 0)
+    gold_words = _words(gold)
+    n["words"] = len(gold_words)
+    n["letters"] = sum(map(len, gold_words))
+    n["core_letters"] = n["letters"] - n["words"]
+    n["marked"] = sum(1 for w in gold_words for _, m, _ in w if m)
+    n["gold_dagger"] = sum(1 for w in gold_words for *_, d in w if d)
+    pred_words = _words(pred or "")
+    n["crashed"] = int(pred is None)
+
+    def letters(words):
+        return [[c.translate(HAMZA_FOLD) for c, *_ in w] for w in words]
+
+    if letters(pred_words) != letters(gold_words):
+        n["misaligned"] = int(pred is not None)
+        n["err"] = n["sukun_free_err"] = n["letters"]
+        n["core_err"], n["marked_err"] = n["core_letters"], n["marked"]
+        n["word_err"] = n["word_core_err"] = n["words"]
+        return n
+    for pw, gw in zip(pred_words, gold_words):
+        wrong = [pm != gm for (_, pm, _), (_, gm, _) in zip(pw, gw)]
+        n["err"] += sum(wrong)
+        n["sukun_free_err"] += sum(pm.replace(SUKUN, "") != gm.replace(SUKUN, "")
+                                   for (_, pm, _), (_, gm, _) in zip(pw, gw))
+        n["core_err"] += sum(wrong[:-1])
+        n["marked_err"] += sum(w for w, (_, gm, _) in zip(wrong, gw) if gm)
+        n["word_err"] += any(wrong)
+        n["word_core_err"] += any(wrong[:-1])
+        n["pred_dagger"] += sum(d for *_, d in pw)
+        n["dagger_hit"] += sum(pd and gd for (*_, pd), (*_, gd) in zip(pw, gw))
+        n["letter_changed"] += sum(pc != gc for (pc, *_), (gc, *_) in zip(pw, gw))
+    return n
+
+
+def _draws(n: int) -> np.ndarray:
+    return np.random.default_rng(SEED).integers(0, n, (DRAWS, n))
+
+
+def _rate(rows: np.ndarray, metric: str, draws: np.ndarray | None = None):
+    """The rate of *metric* over all sentences, or one rate per bootstrap draw."""
+    err, total = (rows[:, COUNTS.index(k)] for k in RATES[metric])
+    if draws is None:
+        return float(err.sum() / total.sum()) if total.sum() else 0.0
+    return err[draws].sum(1) / np.maximum(total[draws].sum(1), 1)
+
+
+def summarize(rows: list[list[int]]) -> dict:
+    """Totals, and each rate with a 95% interval from a bootstrap over sentences."""
+    a = np.array(rows, dtype=np.int64).reshape(-1, len(COUNTS))
+    draws = _draws(len(a)) if len(a) else None
+    out: dict = {"counts": dict(zip(COUNTS, map(int, a.sum(0))))}
+    broken = a[:, COUNTS.index("misaligned")] + a[:, COUNTS.index("crashed")] > 0
+    out["der_aligned"] = _rate(a[~broken], "der") if (~broken).any() else None
+    for metric in RATES:
+        lo, hi = np.percentile(_rate(a, metric, draws), [2.5, 97.5]) if len(a) else (0.0, 0.0)
+        out[metric] = {"value": _rate(a, metric), "ci95": [float(lo), float(hi)]}
+    return out
+
+
+def mcnemar(b: int, c: int) -> float:
+    """Exact two-sided p for *b* against *c* discordant sentences."""
+    if b + c == 0:
+        return 1.0
+    n, k = b + c, min(b, c)
+    log_half = n * math.log(0.5)
+    tail = sum(math.exp(math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1) + log_half)
+               for i in range(k + 1))
+    return min(1.0, 2 * tail)
+
+
+def compare(a: dict, b: dict) -> dict:
+    """Paired difference b − a for each rate, and McNemar on sentences with an error."""
+    if a["set"] != b["set"]:
+        raise ValueError("the two files score different sets: name, sha256 or number of sentences differ")
+    ra, rb = (np.array(x["sentences"], dtype=np.int64).reshape(-1, len(COUNTS)) for x in (a, b))
+    if not len(ra):
+        raise ValueError("the set has no sentence")
+    draws = _draws(len(ra))
+    out: dict = {"a": a["model"]["name"], "b": b["model"]["name"], "set": a["set"]["name"]}
+    for metric in RATES:
+        lo, hi = np.percentile(_rate(rb, metric, draws) - _rate(ra, metric, draws), [2.5, 97.5])
+        out[metric] = {"difference": _rate(rb, metric) - _rate(ra, metric), "ci95": [float(lo), float(hi)]}
+    ea, eb = (r[:, COUNTS.index("err")] > 0 for r in (ra, rb))
+    only_a, only_b = int((ea & ~eb).sum()), int((eb & ~ea).sum())
+    out["mcnemar"] = {"only_a_wrong": only_a, "only_b_wrong": only_b, "p": mcnemar(only_a, only_b)}
+    return out
+
+
+def _sha256(path: str | Path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def _cpu_model() -> str:
+    info = Path("/proc/cpuinfo")
+    if info.exists():
+        for line in info.read_text().splitlines():
+            if line.startswith("model name"):
+                return line.split(":", 1)[1].strip()
+    return platform.processor()
+
+
+def model_files(name: str) -> list[dict]:
+    """The model files that the backend of *name* opens."""
+    from text2tashkeel import _external, _models
+
+    _models._build.cache_clear()   # a cached ensemble member opens no file
+    files: list[str] = []
+    real = {(_models, "_model_path"): _models._model_path, (_external, "fetch"): _external.fetch}
+    for (module, attr), function in real.items():
+        def record(arg, function=function):
+            files.append(function(arg))
+            return files[-1]
+
+        setattr(module, attr, record)
+    try:
+        _models._REGISTRY[name](None)
+    finally:
+        for (module, attr), function in real.items():
+            setattr(module, attr, function)
+    return [{"file": Path(f).name, "bytes": os.path.getsize(f), "sha256": _sha256(f)}
+            for f in dict.fromkeys(files)]
+
+
+def run(set_name: str, set_path: str, model_name: str, limit: int = 0) -> dict:
+    """Score *model_name* on the set, with one onnxruntime thread, on Linux on one CPU."""
+    import text2tashkeel
+    from text2tashkeel import _models
+
+    gold = [line.strip() for line in Path(set_path).read_text("utf-8").splitlines() if line.strip()]
+    gold = gold[:limit] if limit > 0 else gold
+    cpus = os.sched_getaffinity(0) if hasattr(os, "sched_setaffinity") else None
+    if cpus:   # before the model loads, so that its runtime sizes its thread pool for one CPU
+        os.sched_setaffinity(0, {min(cpus)})
+    rows, ms = [], []
+    ort_threads = os.environ.get("TT_ORT_THREADS")
+    os.environ["TT_ORT_THREADS"] = "1"
+    try:
+        files = model_files(model_name)
+        model = text2tashkeel.Diacritizer(model_name)
+        model.diacritize("اختبار")
+        threads = len(os.listdir("/proc/self/task")) if os.path.isdir("/proc/self/task") else None
+        for sentence in gold:
+            start = time.perf_counter()
+            try:
+                pred = model.diacritize(strip_marks(sentence))
+            except Exception:   # noqa: BLE001  a model that raises on a sentence is a result, not a stop
+                pred = None
+            ms.append((time.perf_counter() - start) * 1000)
+            counts = score(pred, sentence)
+            rows.append([counts[k] for k in COUNTS])
+    finally:
+        if cpus:
+            os.sched_setaffinity(0, cpus)
+        if ort_threads is None:
+            del os.environ["TT_ORT_THREADS"]
+        else:
+            os.environ["TT_ORT_THREADS"] = ort_threads
+        _models._build.cache_clear()   # no one-thread session stays for a later caller
+    return {
+        "set": {"name": set_name, "sha256": _sha256(set_path), "sentences": len(gold)},
+        "model": {"name": model_name, "files": files, "bytes": sum(f["bytes"] for f in files)},
+        "text2tashkeel": text2tashkeel.__version__,
+        "bootstrap": {"draws": DRAWS, "seed": SEED},
+        **summarize(rows),
+        "speed": {"box": os.environ.get("BENCH_BOX", "unnamed"), "cpu": _cpu_model(), "one_cpu": bool(cpus), "onnxruntime_threads": 1, "process_threads": threads, "median_ms": statistics.median(ms) if ms else 0.0,
+                  "p90_ms": float(np.percentile(ms, 90)) if ms else 0.0,
+                  "letters_per_second": sum(r[0] for r in rows) / (sum(ms) / 1000) if ms else 0.0},
+        "columns": list(COUNTS),
+        "sentences": rows,
+    }
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("--set", required=True, metavar="NAME=FILE")
+    r.add_argument("--model", required=True)
+    r.add_argument("--out", default=".")
+    r.add_argument("--limit", type=int, default=0, help="score only the first N sentences")
+    c = sub.add_parser("compare")
+    c.add_argument("a")
+    c.add_argument("b")
+    args = ap.parse_args()
+    if args.cmd == "compare":
+        a, b = (json.loads(Path(p).read_text("utf-8")) for p in (args.a, args.b))
+        print(json.dumps(compare(a, b), indent=1, ensure_ascii=False))
+        return
+    name, _, path = args.set.partition("=")
+    result = run(name, path, args.model, args.limit)
+    digest = hashlib.sha256("".join(f["sha256"] for f in result["model"]["files"]).encode()).hexdigest()[:8]
+    part = f"__first{args.limit}" if args.limit > 0 else ""
+    out = Path(args.out) / f"{name}{part}__{args.model}__{result['text2tashkeel']}__{digest}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, ensure_ascii=False), "utf-8")
+    counts, aligned = result["counts"], result["der_aligned"]
+    print(f"{out}: {result['set']['sentences']} sentences, {counts['letters']} letters, "
+          + ", ".join(f"{m} {result[m]['value']:.2%}" for m in RATES)
+          + (f", der on aligned sentences {aligned:.2%}" if aligned is not None else "")
+          + f", misaligned {counts['misaligned']} ({counts['misaligned'] / max(result['set']['sentences'], 1):.2%})"
+          f", crashed {counts['crashed']}, median {result['speed']['median_ms']:.1f} ms")
+
+
+if __name__ == "__main__":
+    main()
