@@ -47,3 +47,15 @@ def test_ensemble_keeps_its_gate_on_a_symbol():
     alone = Diacritizer("rawi-int8").diacritize(text)
     assert alone.startswith("ذَهَبَ")
     assert gated.startswith("ذهب ") and gated.endswith(" 📚")
+
+
+HARAKAT = {chr(c) for c in range(0x64B, 0x653)} | {"ٰ"}
+
+
+# The stitched projection keeps a class with no hamza when no class spells
+# that class plus the written hamza.
+@pytest.mark.xfail(strict=True, reason="TigreGotico/text2tashkeel#58")
+def test_default_model_keeps_a_written_hamza():
+    text = "قال له مهنئا بولد"
+    out = unicodedata.normalize("NFC", Diacritizer().diacritize(text))
+    assert "".join(c for c in out if c not in HARAKAT) == text
