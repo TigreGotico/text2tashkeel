@@ -96,9 +96,12 @@ class _RawiBackend(_RawiVocab):
                     continue
             if self.preserve_orthography:
                 mask[i] = self._allowed(classes, marks)
-        # argmax takes the first maximum, as max() over the ascending allowed ids
-        # did; a row with no allowed class gives 0.
-        out = np.where(mask, logits, -np.inf).argmax(-1)
+        # argmax takes the first maximum, so a tie goes to the lowest allowed id.
+        masked = np.where(mask, logits, -np.inf)
+        out = masked.argmax(-1)
+        # A row where each allowed logit is -inf still gets an allowed class.
+        dead = np.isneginf(masked.max(-1))
+        out[dead] = mask[dead].argmax(-1)
         for i, c in fixed.items():
             out[i] = c
         return out
