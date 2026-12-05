@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.4a2](https://github.com/TigreGotico/text2tashkeel/tree/1.5.4a2) (2026-12-05)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/1.5.4a1...1.5.4a2)
+
+**Merged pull requests:**
+
+- refactor: split the models module by concern, class attribute for constraints [\#65](https://github.com/TigreGotico/text2tashkeel/pull/65) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.5.4a1](https://github.com/TigreGotico/text2tashkeel/tree/1.5.4a1) (2026-12-05)
 
 [Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/1.5.3a1...1.5.4a1)
