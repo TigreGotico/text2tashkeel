@@ -26,6 +26,12 @@ quantizations:
 | `rawi-fasih` | ~9.8 MB | rawi-v3 fine-tuned on modern text, class output | [riadassoum/Fasih](https://github.com/riadassoum/Fasih) (GPL-3.0, downloads on first use) |
 | `barq` | ~5.5 MB model, ~0.7 MB library | statistical and morphological decoder with a quantized neural model, native code | [PlanetBlindTech/barq](https://github.com/PlanetBlindTech/barq) (GPL-3.0, downloads on first use) |
 
+The attention memory of `bilstm` grows with the square of the input length.
+text2tashkeel splits a longer input after white space into parts of at most
+400 characters and runs the model on each part. A word near the edge of a
+part has less context, so its marks can differ from a run on the whole text.
+A word longer than 400 characters splits at 400.
+
 Gated ensembles are also available, named `gate(+gate)+value` (the last
 model is the value model and decides which mark, the rest are gates and
 decide where), including the flagship default `rawi-ensemble` (rawi-v2

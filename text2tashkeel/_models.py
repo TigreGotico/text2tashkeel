@@ -139,7 +139,21 @@ _BILSTM_ID2LABEL = {
 }
 
 
+def _windows(s: str, size: int):
+    """(start, end) spans that cover *s* in order, each at most *size* long and
+    each cut after its last white space; a span with no white space is cut at *size*."""
+    start = 0
+    while len(s) - start > size:
+        end = next((i + 1 for i in range(start + size - 1, start, -1) if s[i].isspace()), start + size)
+        yield start, end
+        start = end
+    yield start, len(s)
+
+
 class _BilstmBackend:
+    # The attention memory of the model grows with the square of the input length.
+    _WINDOW = 400
+
     def __init__(self, onnx_path: Path, providers=None) -> None:
         self.sess = _session(onnx_path, providers)
 
@@ -148,8 +162,11 @@ class _BilstmBackend:
         s = _strip(text)
         if not s:
             return s, None
-        ids = np.array([[_BILSTM_C2I.get(c, _BILSTM_UNK) for c in s]], dtype=np.int64)
-        return s, self.sess.run(["logits"], {"input_ids": ids})[0][0].argmax(-1)
+        preds = []
+        for a, b in _windows(s, self._WINDOW):
+            ids = np.array([[_BILSTM_C2I.get(c, _BILSTM_UNK) for c in s[a:b]]], dtype=np.int64)
+            preds.append(self.sess.run(["logits"], {"input_ids": ids})[0][0].argmax(-1))
+        return s, np.concatenate(preds)
 
     def mark_mask(self, text: str) -> np.ndarray:
         """Per base char: True if this position gets a mark (class != 0). Used as
