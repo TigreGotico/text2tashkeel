@@ -6,6 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from text2tashkeel import _external, _hub
+from text2tashkeel.errors import ModelDownloadError, ModelLoadError, Text2TashkeelError
 from text2tashkeel._baselines import (
     _BilstmBackend, _CattBackend, _CattEDBackend, _LibtashkeelBackend, _ShakkalaBackend,
 )
@@ -41,6 +42,23 @@ _REGISTRY = {
     ),
     "barq": lambda p: _external.BarqBackend(),
 }
+
+# The files of each model: (Hugging Face or bundled files, external cache names).
+_FILES = {
+    "rawi-ensemble": (("rawi_ensemble.int8.onnx", "rawi_v2.vocab.json"), ()),
+    "rawi-v2": (("rawi_v2.onnx", "rawi_v2.vocab.json"), ()),
+    "rawi-v2-int8": (("rawi_v2.int8.onnx", "rawi_v2.vocab.json"), ()),
+    "rawi-v3-int8": (("rawi_v3.int8.onnx", "rawi_v2.vocab.json"), ()),
+    "bilstm": (("bilstm.onnx",), ()),
+    "libtashkeel": (("libtashkeel.onnx", "libtashkeel.maps.json"), ()),
+    "shakkala-int8": (("shakkala.int8.onnx", "shakkala.in_vocab.json", "shakkala.out_vocab.json"), ()),
+    "catt-int8": (("catt.int8.onnx",), ()),
+    "catt-ed-int8": (("catt_ed_encoder.int8.onnx", "catt_ed_decoder.int8.onnx"), ()),
+    "rawi-fasih": (("rawi_v2.vocab.json",), ("rawi_fasih.onnx",)),
+}
+
+# Paths of the models that register_model adds.
+_LOCAL = {}
 
 DEFAULT_MODEL = "rawi-ensemble"
 
@@ -94,6 +112,7 @@ def register_model(name: str, onnx_path, vocab_path=None, *, arch: str = "rawi",
     vocab_path = str(vocab_path) if vocab_path is not None else None
     factory = _ARCHS[arch]
     _REGISTRY[name] = lambda p: factory(onnx_path, vocab_path, threshold, p)
+    _LOCAL[name] = [x for x in (onnx_path, vocab_path) if x is not None]
     _build.cache_clear()
 
 
@@ -101,7 +120,34 @@ def register_model(name: str, onnx_path, vocab_path=None, *, arch: str = "rawi",
 def _build(model: str, providers_key):
     if model not in _REGISTRY:
         raise ValueError(f"unknown model {model!r}; choose from {available_models()}")
-    return _REGISTRY[model](list(providers_key) if providers_key else None)
+    return _load(model, list(providers_key) if providers_key else None)
+
+
+def _load(model: str, providers):
+    """A new backend. A file that does not download raises ModelDownloadError, one that does not load ModelLoadError."""
+    try:
+        return _REGISTRY[model](providers)
+    except _hub._DownloadFailed as e:
+        raise ModelDownloadError(model, e.source, e.cause) from e.cause
+    except Text2TashkeelError:
+        raise
+    except Exception as e:
+        raise ModelLoadError(model, e) from e
+
+
+def is_cached(model: str) -> bool:
+    """True when every file of *model* is on disk, so it loads with no network. Makes no request."""
+    if model not in _REGISTRY:
+        raise ValueError(f"unknown model {model!r}; choose from {available_models()}")
+    if model in BUNDLED:
+        return True
+    if model in _LOCAL:
+        return all(Path(p).exists() for p in _LOCAL[model])
+    if model == "barq":
+        return all(name and _external.is_cached(name) for name in _external.BarqBackend.files())
+    hub_files, external_files = _FILES[model]
+    return (all(_hub._cached_path(f) for f in hub_files)
+            and all(_external.is_cached(f) for f in external_files))
 
 
 # A model may not rewrite a letter the writing spells, may not overwrite a mark a
@@ -135,6 +181,6 @@ def build_backend(model: str, providers=None, *,
     constraints = tuple(d if v is None else v for v, d in zip(requested.values(), _DEFAULT_CONSTRAINTS))
     if constraints == _DEFAULT_CONSTRAINTS:
         return shared
-    fresh = _REGISTRY[model](list(providers) if providers else None)
+    fresh = _load(model, list(providers) if providers else None)
     fresh.preserve_orthography, fresh.respect_existing, fresh.allow_restoration = constraints
     return fresh
