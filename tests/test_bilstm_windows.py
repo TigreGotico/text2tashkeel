@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from text2tashkeel import Diacritizer
+from text2tashkeel._models import _windows
 
 ARABIC_MARKS = {chr(c) for c in range(0x64B, 0x653)} | {"ٰ"}
 WINDOW = 400
@@ -35,6 +36,15 @@ def test_core_ignores_text_beyond_its_context(backend):
     _, b = backend._predict(other + LONG)
     keep = len(first) + backend._CORE + backend._CONTEXT
     assert (a[keep:] == b[keep:]).all()
+
+
+def test_core_reads_the_context_before_it(backend):
+    # Other letters in the 60 characters before the second core change that core.
+    start, end = list(_windows(LONG, backend._CORE))[1]
+    other = LONG[:start - 60] + re.sub(r"\S", "ب", LONG[start - 60:start]) + LONG[start:]
+    _, a = backend._predict(LONG)
+    _, b = backend._predict(other)
+    assert (a[start:end] != b[start:end]).any()
 
 
 def test_long_sentence_close_to_one_run(backend):
