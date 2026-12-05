@@ -51,7 +51,9 @@ Diacritizer("rawi-v2-int8").diacritize("بسم الله الرحمن الرحي�
 
 `available_models(bundled_only=True)` lists the models that ship in the
 wheel. Everything else downloads from Hugging Face on first use, with `[hf]`
-installed. Each model's weights live in its own repo
+installed. A model in the cache loads offline with no request; `is_cached(name)`
+tells if it is there. With no network, a model that is not in the cache raises
+`ModelDownloadError` in about 10 s. Each model's weights live in its own repo
 ([`rawi-v2`](https://huggingface.co/TigreGotico/rawi-v2),
 [`rawi-v3`](https://huggingface.co/TigreGotico/rawi-v3) (the network of `rawi-v3-int8`),
 [`rawi-ensemble`](https://huggingface.co/TigreGotico/rawi-ensemble),

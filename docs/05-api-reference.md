@@ -25,7 +25,7 @@ sorted(UNCONSTRAINED)                 # ['barq', 'bilstm', 'catt-ed-int8', 'catt
 - `BUNDLED`: the names whose files are in the wheel. These names work offline.
 - `EXTERNAL`: the GPL-3.0 names that download from their GitHub repositories on first use, with no extra package. See [Third-party models](12-install-models-cli.md#third-party-models).
 - `UNCONSTRAINED`: the names with no constraint decoder. These models can change a letter of the input.
-- Each other name downloads its files from Hugging Face on first use. This needs the `hf` extra (`pip install "text2tashkeel[hf]"`). With no extra, the call raises `FileNotFoundError` with the name of the Hugging Face repository.
+- Each other name downloads its files from Hugging Face on first use. This needs the `hf` extra (`pip install "text2tashkeel[hf]"`). With no extra, the call raises `ModelDownloadError`, and its message names the extra.
 
 [Models and benchmarks](08-models-and-benchmarks.md) tells what each model is.
 
@@ -120,6 +120,24 @@ from text2tashkeel import register_model, Diacritizer
 register_model("my-rawi", "my_model.onnx", "my_vocab.json", arch="rawi")
 Diacritizer("my-rawi").diacritize("نص عربي")
 ```
+
+## `is_cached(model) -> bool`
+
+Gives `True` when each file of the model is on disk: in the wheel, in the Hugging Face cache, or in `~/.cache/text2tashkeel/`. It makes no network request. A name in `BUNDLED` always gives `True`.
+
+## Errors
+
+`text2tashkeel.errors` holds the exceptions. The package exports each one.
+
+| Exception | Raised when |
+| :--- | :--- |
+| `Text2TashkeelError` | The base class of the two exceptions below. |
+| `ModelDownloadError` | A file is not on disk and its download failed: no network, no `hf` extra, or a wrong sha256. |
+| `ModelLoadError` | The files are on disk, but they did not load, for example a corrupt ONNX file. |
+
+The message names the model. `__cause__` holds the network or file error. The model loads at the first `.diacritize`, `.logits` or `.backend` call, so the exception comes from that call.
+
+A model with its files on disk loads offline and makes no network request. A model with no files on disk and no network raises `ModelDownloadError` after one request of `HF_HUB_ETAG_TIMEOUT` seconds (default 10).
 
 ## CLI
 

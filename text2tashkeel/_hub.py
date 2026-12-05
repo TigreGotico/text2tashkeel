@@ -37,22 +37,52 @@ class _Backend:
         raise NotImplementedError("cannot decode class ids")
 
 
-def _model_path(filename: str) -> str:
-    """The bundled file, else the file downloaded from its Hugging Face repo."""
+class _DownloadFailed(Exception):
+    """A file did not download. ``_registry`` adds the model name and raises ModelDownloadError."""
+
+    def __init__(self, source: str, cause: Exception) -> None:
+        super().__init__(source)
+        self.source = source
+        self.cause = cause
+
+
+def _cached_path(filename: str) -> str | None:
+    """The bundled file, else the file in the Hugging Face cache, else None. Makes no request."""
     local = _MODELS_DIR / filename
     if local.exists():
         return str(local)
-    repo, remote = _HF_SOURCES[filename]
     try:
-        from huggingface_hub import hf_hub_download
+        from huggingface_hub import try_to_load_from_cache
     except ImportError:
-        raise FileNotFoundError(
-            f"{filename!r} is not in the wheel. Install the download extra to fetch "
-            f"it automatically:\n"
-            f"    pip install text2tashkeel[hf]\n"
-            f"or download {remote!r} from https://huggingface.co/{repo}"
-        ) from None
-    return hf_hub_download(repo, remote)
+        return None
+    cached = try_to_load_from_cache(*_HF_SOURCES[filename])
+    return cached if isinstance(cached, str) else None
+
+
+def _model_path(filename: str) -> str:
+    """The bundled file, else the cached file, else the file downloaded from its Hugging Face repo.
+
+    A cached file makes no request. A download that cannot reach the Hub fails
+    after one metadata request of ``HF_HUB_ETAG_TIMEOUT`` seconds (default 10):
+    ``hf_hub_download`` alone retries an unreachable Hub for minutes.
+    """
+    cached = _cached_path(filename)
+    if cached:
+        return cached
+    repo, remote = _HF_SOURCES[filename]
+    source = f"{remote!r} from https://huggingface.co/{repo}"
+    try:
+        from huggingface_hub import constants, get_hf_file_metadata, hf_hub_download, hf_hub_url
+    except ImportError as e:
+        raise _DownloadFailed(
+            source, ImportError(f"{filename!r} is not in the wheel; install the extra: "
+                                f"pip install text2tashkeel[hf]")
+        ) from e
+    try:
+        get_hf_file_metadata(hf_hub_url(repo, remote), timeout=constants.HF_HUB_ETAG_TIMEOUT)
+        return hf_hub_download(repo, remote)
+    except Exception as e:
+        raise _DownloadFailed(source, e) from e
 
 
 def _session(onnx_path, providers):

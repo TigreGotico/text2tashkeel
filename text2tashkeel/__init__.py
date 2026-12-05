@@ -15,13 +15,16 @@ from __future__ import annotations
 from functools import lru_cache
 
 from ._registry import (
-    DEFAULT_MODEL, BUNDLED, EXTERNAL, UNCONSTRAINED, available_models, build_backend, register_model,
+    DEFAULT_MODEL, BUNDLED, EXTERNAL, UNCONSTRAINED, available_models, build_backend, is_cached,
+    register_model,
 )
+from .errors import ModelDownloadError, ModelLoadError, Text2TashkeelError
 from .waqf import pausal
 from .version import __version__
 
 __all__ = [
-    "Diacritizer", "diacritize", "available_models", "register_model",
+    "Diacritizer", "diacritize", "available_models", "register_model", "is_cached",
+    "Text2TashkeelError", "ModelDownloadError", "ModelLoadError",
     "pausal", "DEFAULT_MODEL", "BUNDLED", "EXTERNAL", "UNCONSTRAINED", "__version__",
 ]
 

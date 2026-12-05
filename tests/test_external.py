@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from text2tashkeel import BUNDLED, EXTERNAL, Diacritizer, _external, available_models
+from text2tashkeel import BUNDLED, EXTERNAL, Diacritizer, ModelDownloadError, _external, _hub, available_models
 
 SENTENCE = "ذهب الولد إلى المدرسة"
 MARKS = {chr(c) for c in range(0x64B, 0x653)} | {"ٰ"}
@@ -52,8 +52,9 @@ def test_fetch_checks_the_sha256_and_downloads_once(cache, monkeypatch):
 def test_fetch_refuses_a_file_with_another_sha256(cache, monkeypatch):
     monkeypatch.setitem(_external._FILES, "file.bin", (("owner/repo", "c" * 40), "file.bin", "0" * 64))
     _serve(monkeypatch, b"other bytes")
-    with pytest.raises(ValueError, match="sha256"):
+    with pytest.raises(_hub._DownloadFailed) as e:
         _external.fetch("file.bin")
+    assert "sha256" in str(e.value.cause)
     assert not (cache / "text2tashkeel" / "cccccccccccc" / "file.bin").exists()
 
 
@@ -62,8 +63,10 @@ def test_fetch_names_the_manual_path_when_offline(cache, monkeypatch):
         raise OSError("no network")
 
     monkeypatch.setattr(_external.urllib.request, "urlopen", urlopen)
-    with pytest.raises(FileNotFoundError, match="rawi_fasih.onnx"):
-        _external.fetch("rawi_fasih.onnx")
+    with pytest.raises(ModelDownloadError, match="rawi_fasih.onnx") as e:
+        Diacritizer("rawi-fasih").diacritize("كتب")
+    assert e.value.model_id == "rawi-fasih"
+    assert str(e.value.__cause__) == "no network"
 
 
 def test_fetch_replaces_a_cached_file_with_another_sha256(cache, monkeypatch):
@@ -93,8 +96,9 @@ def test_a_dropped_connection_gives_the_offline_error(cache, monkeypatch):
         raise http.client.IncompleteRead(b"")
 
     monkeypatch.setattr(_external.urllib.request, "urlopen", urlopen)
-    with pytest.raises(FileNotFoundError, match="by hand"):
+    with pytest.raises(_hub._DownloadFailed, match="put the file at") as e:
         _external.fetch("barq.tash")
+    assert isinstance(e.value.cause, http.client.IncompleteRead)
 
 
 def test_the_external_models_are_listed_and_not_bundled():
@@ -114,7 +118,7 @@ def test_barq_refuses_a_platform_with_no_prebuilt_library(monkeypatch):
 def _download(name):
     try:
         return _external.fetch(name)
-    except FileNotFoundError as e:
+    except _hub._DownloadFailed as e:
         pytest.skip(f"no network: {e}")
 
 

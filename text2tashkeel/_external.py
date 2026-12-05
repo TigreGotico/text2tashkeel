@@ -48,24 +48,32 @@ def cache_dir() -> Path:
     return Path(root) / "text2tashkeel"
 
 
+def _target(name: str) -> Path:
+    (_, commit), _, _ = _FILES[name]
+    return cache_dir() / commit[:12] / name
+
+
+def is_cached(name: str) -> bool:
+    """True when the cache has *name* with the pinned sha256."""
+    target = _target(name)
+    return target.exists() and hashlib.sha256(target.read_bytes()).hexdigest() == _FILES[name][2]
+
+
 def fetch(name: str) -> str:
     """Path of *name* in the cache. Downloads it when the cache has no copy with the pinned sha256."""
     (repo, commit), path, sha256 = _FILES[name]
-    target = cache_dir() / commit[:12] / name
-    if target.exists() and hashlib.sha256(target.read_bytes()).hexdigest() == sha256:
+    target = _target(name)
+    if is_cached(name):
         return str(target)
     url = _RAW.format(repo=repo, commit=commit, path=path)
     try:
         with urllib.request.urlopen(url, timeout=60) as response:
             data = response.read()
     except (OSError, http.client.HTTPException) as e:
-        raise FileNotFoundError(
-            f"{name!r} is not in the wheel and the download from {url} failed ({e}). "
-            f"Download it by hand and put it at {target}."
-        ) from e
+        raise _hub._DownloadFailed(f"{url} (or put the file at {target})", e) from e
     got = hashlib.sha256(data).hexdigest()
     if got != sha256:
-        raise ValueError(f"{url}: sha256 is {got}, expected {sha256}")
+        raise _hub._DownloadFailed(url, ValueError(f"sha256 is {got}, expected {sha256}"))
     target.parent.mkdir(parents=True, exist_ok=True)
     # A name of its own for each caller: two first uses at the same time must not share a partial file.
     with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as partial:
@@ -86,6 +94,17 @@ class BarqBackend(_hub._Backend):
     leaves the letters as written.
     """
 
+
+    @staticmethod
+    def files() -> list[str]:
+        """The cache names this backend fetches; a path set by environment variable needs no fetch.
+        ``None`` stands for the library of a platform that upstream does not build for."""
+        names = []
+        if not os.environ.get("TEXT2TASHKEEL_BARQ_LIB"):
+            names.append(_BARQ_LIBS.get((sys.platform, platform.machine())))
+        if not os.environ.get("TEXT2TASHKEEL_BARQ_MODEL"):
+            names.append("barq.tash")
+        return names
 
     def __init__(self) -> None:
         lib_path = os.environ.get("TEXT2TASHKEEL_BARQ_LIB")
