@@ -1,5 +1,13 @@
 # 6. Glossary
 
+<!-- agent-hint:
+covers: the Arabic and machine-learning terms of the docs
+source: text
+generated: no
+verify: pytest -q tests/test_docs.py
+see: index.md
+-->
+
 Definitions of the Arabic-linguistics and machine-learning terms used in
 these docs. Arabic terms are romanized.
 
@@ -91,7 +99,7 @@ logits, it selects the highest-scoring diacritic class.
 **Class**: one of the diacritic categories a model can predict, where 0
 means no mark. The count depends on the model: 15 for `bilstm`/`libtashkeel`
 (the standard tashkeel marks), and 75 for the rawi family (an NFD scheme
-that also restores the hamza and the dagger alef).
+that can also restore the hamza, with `allow_restoration=True`, and the dagger alef).
 
 **ONNX (Open Neural Network Exchange)**: a portable file format for neural
 networks. It lets the model run through `onnxruntime` in many languages

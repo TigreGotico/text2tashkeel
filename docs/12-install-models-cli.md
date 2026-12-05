@@ -1,5 +1,13 @@
 # Install, models and CLI
 
+<!-- agent-hint:
+covers: install options, model downloads, the third-party models, the CLI
+source: pyproject.toml, text2tashkeel/_hub.py, text2tashkeel/_external.py, text2tashkeel/__main__.py
+generated: no
+verify: pytest -q tests/test_docs.py
+see: 05-api-reference.md, 07-credits-and-license.md
+-->
+
 ## Install
 
 ```bash
@@ -9,13 +17,14 @@ pip install --pre text2tashkeel
 The `--pre` flag installs the latest alpha. The stable release on PyPI is
 older and lacks the orthography constraints and `waqf`.
 
-The wheel is small (about 10 MB). It bundles the best models, and these work
-fully offline, with no downloads and no torch. The full-precision (fp32)
-variants are fetched from Hugging Face on first use, if you opt in:
+The wheel holds three models: `rawi-ensemble`, `rawi-v2-int8` and
+`rawi-v3-int8`. These work offline, with no download and no torch. The other
+models download from Hugging Face on first use when the `hf` extra is
+installed:
 
 ```bash
-pip install --pre text2tashkeel        # int8 + flagship, offline
-pip install --pre "text2tashkeel[hf]"  # + auto-download fp32 models on demand
+pip install --pre text2tashkeel        # the three models in the wheel, offline
+pip install --pre "text2tashkeel[hf]"  # also download the Hugging Face models on first use
 ```
 
 Without `[hf]`, asking for a non-bundled model raises a clear message with its
@@ -25,21 +34,13 @@ development, run `pip install -e ".[test]"`, then run `pytest`.
 
 ## Models
 
-Two models cover almost every use. Both ship in the wheel and run offline.
-
-| Use case | Model | DER ↓ | latency | size |
-|----------|-------|------:|--------:|-----:|
-| **best accuracy (default)** ⭐ | `rawi-ensemble` | **2.03%** | ~2 ms | 4.9 MB |
-| **fastest & smallest** | `rawi-v2-int8` | 2.30% | **~1 ms** | **2.5 MB** |
-
-Eleven models are available for comparison, research, or special
-cases: the rawi family (`rawi-ensemble`, `rawi-v2`, `rawi-v2-int8` and
-`rawi-v3-int8`), two independent diacritizers
-(`bilstm` and `libtashkeel`), two baselines from
-other authors (`catt` and `shakkala`, see
-[CATT and Shakkala](#catt-and-shakkala)), and two third-party
-models that download on first use (`rawi-fasih` and `barq`, see
-[Third-party models](#third-party-models)).
+The registry has eleven names: the rawi models (`rawi-ensemble`, `rawi-v2`,
+`rawi-v2-int8` and `rawi-v3-int8`), `bilstm` and `libtashkeel`, three
+exports of models from other authors (`catt-int8`, `catt-ed-int8` and
+`shakkala-int8`, see [CATT and Shakkala](#catt-and-shakkala)), and two
+third-party models that download from GitHub (`rawi-fasih` and `barq`, see
+[Third-party models](#third-party-models)). [Models and benchmarks](08-models-and-benchmarks.md)
+compares them.
 
 ```python
 from text2tashkeel import available_models, Diacritizer
@@ -52,7 +53,7 @@ Diacritizer("rawi-v2-int8").diacritize("بسم الله الرحمن الرحي�
 wheel. Everything else downloads from Hugging Face on first use, with `[hf]`
 installed. Each model's weights live in its own repo
 ([`rawi-v2`](https://huggingface.co/TigreGotico/rawi-v2),
-[`rawi-v3`](https://huggingface.co/TigreGotico/rawi-v3),
+[`rawi-v3`](https://huggingface.co/TigreGotico/rawi-v3) (the network of `rawi-v3-int8`),
 [`rawi-ensemble`](https://huggingface.co/TigreGotico/rawi-ensemble),
 [`bilstm`](https://huggingface.co/TigreGotico/bilstm-diacritizer),
 [`libtashkeel`](https://huggingface.co/TigreGotico/libtashkeel-diacritizer)),
@@ -104,22 +105,8 @@ Diacritizer("barq").diacritize("ذهب الولد إلى المدرسة صباح
 - `text2tashkeel.EXTERNAL` holds the two names, for code that must not
   download: `[m for m in available_models() if m not in EXTERNAL]`.
 
-The first 5,000 sentences of the test split (301,588 characters, 62,756
-words), from `python benchmarks/benchmark.py --limit 5000 --splits test`
-(`benchmarks/results_external_test5000.txt`):
-
-| Model | DER (all) | DER (marked) | WER |
-|-------|----------:|-------------:|----:|
-| `rawi-ensemble` | 2.02% | 2.94% | 7.41% |
-| `rawi-fasih` | 2.08% | 3.12% | 7.68% |
-| `barq` | 2.85% | 3.25% | 10.50% |
-| `rawi-v3-int8` | 2.99% | 2.92% | 11.59% |
-
-This split comes from the corpus that trained rawi, so it favours the rawi
-models. `rawi-fasih` also trained on 150,000 lines of that corpus, and BARQ
-does not publish its training data. The Fasih project reports 3.36% DER for
-`rawi-fasih` on the WikiNews 2014 news sentences, with no `rawi-ensemble`
-value on that set; text2tashkeel has no measurement on such text.
+[Benchmark report](10-benchmark-report.md) gives the strict DER of both
+models on nine regression sets.
 
 ### CATT and Shakkala
 
@@ -154,7 +141,7 @@ do, and the wheel does not contain them.
 ## CLI
 
 ```bash
-text2tashkeel "الحمد لله رب العالمين"          # flagship default
+text2tashkeel "الحمد لله رب العالمين"          # default model
 echo "محمد رسول الله" | text2tashkeel
 text2tashkeel -m rawi-v2-int8 < input.txt > output.txt
 ```

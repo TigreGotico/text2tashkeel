@@ -1,5 +1,13 @@
 # 2. The diacritization problem (why it is hard)
 
+<!-- agent-hint:
+covers: why diacritization needs sentence context, and the metric names
+source: benchmarks/suite.py for the metric definitions
+generated: no
+verify: pytest -q tests/test_docs.py
+see: 14-regression-suite.md, 03-architecture.md
+-->
+
 If diacritization were just "look each word up in a dictionary and add its
 vowels," a neural network would not be necessary. This page shows why the
 task genuinely requires understanding the whole sentence.
@@ -87,7 +95,7 @@ decisions:  [?]  [?]  [?]      ← exactly one per letter, by construction
 
 Two numbers, both "lower is better," measure quality. They are defined
 precisely in [the inference page](04-inference-pipeline.md#metrics) and
-implemented in [`benchmarks/benchmark.py`](../benchmarks/benchmark.py):
+implemented in [`benchmarks/suite.py`](../benchmarks/suite.py):
 
 - DER, Diacritic Error Rate. Of all the base characters, what fraction got
   the wrong mark? This is the fine-grained score.
@@ -95,11 +103,8 @@ implemented in [`benchmarks/benchmark.py`](../benchmarks/benchmark.py):
   character wrong? This score is stricter, because one slip anywhere ruins
   the whole word.
 
-A perfect diacritizer scores 0% on both. For reference, even strong systems
-score in the single-digit to low-double-digit DER range on hard test sets,
-and a general-purpose LLM scores worse than a small purpose-built model like
-this one, because, as the previous sections showed, this is a structured
-linguistic task, not a free-form text rewrite.
+A perfect diacritizer scores 0% on both. The [benchmark report](10-benchmark-report.md)
+gives the DER of each model on nine regression sets.
 
 ---
 [← Arabic script 101](01-arabic-script-101.md) · [Home](index.md) · [Next →](03-architecture.md)

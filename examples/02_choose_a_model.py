@@ -27,10 +27,9 @@ for s in sentences:
     print()
 
 print(
-    "Notes (numbers in docs/10-benchmark-report.md):\n"
-    " - 'rawi-ensemble' is the default and most accurate: rawi-v2 decides where a\n"
-    "   mark goes, rawi-v3's value head decides which, in one stitched ONNX (2.03% DER).\n"
-    " - 'rawi-v2-int8' is the lean single model (2.30% DER, ~1 ms, 2.5 MB).\n"
-    " - int8 variants are lossless for these attention-free LSTMs, and smaller.\n"
-    "See benchmarks/README.md and docs/10 for measured accuracy/latency + the caveat."
+    "Notes (scores in docs/08-models-and-benchmarks.md and docs/10-benchmark-report.md):\n"
+    " - 'rawi-ensemble' is the default: the rawi-v2 network decides where a mark goes,\n"
+    "   the rawi-v3 value head decides which, in one stitched ONNX graph.\n"
+    " - 'rawi-v2-int8' is one rawi network, the smallest file (2.5 MB).\n"
+    "Each score has a regression set and a training note; read them together."
 )

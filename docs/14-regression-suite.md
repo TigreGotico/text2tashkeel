@@ -1,6 +1,13 @@
 # Score a model on a regression set
 
-<!-- agent-hint: benchmarks/suite.py holds the scorer; tests/test_suite_scorer.py holds hand-computed counts for each rule on this page. A set is a regression set: record for each model if its training data holds the set. -->
+<!-- agent-hint:
+covers: the regression scorer, the listed sets, the metrics, the JSON keys
+source: benchmarks/suite.py, benchmarks/sets.py
+generated: no
+verify: pytest -q tests
+see: 10-benchmark-report.md
+note: benchmarks/suite.py holds the scorer; tests/test_suite_scorer.py holds hand-computed counts for each rule on this page. A set is a regression set: record for each model if its training data holds the set.
+-->
 
 `benchmarks/suite.py` scores one model on one set of vowelled sentences and writes one JSON file. Each model gets the same input and the same rules, so the files compare.
 
@@ -93,4 +100,4 @@ Each metric has a `value` and a `ci95`: the 2.5 and 97.5 percentiles of 1,000 bo
 
 ---
 
-[← Run rawi-ensemble in loom](13-loom-export.md) · [Home](index.md)
+[← Run rawi-ensemble in loom](13-loom-export.md) · [Home](index.md) · [For agents →](agents.md)

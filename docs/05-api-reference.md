@@ -1,48 +1,119 @@
 # 5. API reference
 
-The public surface is intentionally small: one class, two functions, and a
-CLI. Every module with a leading underscore (`text2tashkeel._registry` and
-the others) is private and may change.
+<!-- agent-hint:
+covers: every public name of text2tashkeel (__all__), the Diacritizer flags, logits and decode, register_model arch values, the CLI flags
+source: text2tashkeel/__init__.py, text2tashkeel/_registry.py, text2tashkeel/waqf.py, text2tashkeel/__main__.py
+generated: no; the `# 'value'` comments of the python blocks run in tests/test_docs.py
+verify: pytest -q tests/test_docs.py; python -m text2tashkeel --help
+see: 04-inference-pipeline.md, 08-models-and-benchmarks.md, 12-install-models-cli.md
+-->
 
-## `text2tashkeel.available_models() -> list[str]`
+The public names are the names in `text2tashkeel.__all__`: `Diacritizer`, `diacritize`, `available_models`, `register_model`, `pausal`, `DEFAULT_MODEL`, `BUNDLED`, `EXTERNAL`, `UNCONSTRAINED` and `__version__`. A module with a leading underscore (`text2tashkeel._registry` and the others) is private and can change.
 
-The model names you can pass to `Diacritizer`:
+## Model names
 
 ```python
->>> available_models()
-['rawi-ensemble', 'rawi-v2', 'rawi-v2-int8', 'rawi-v3-int8', 'bilstm',
- 'libtashkeel', 'shakkala-int8', 'catt-int8', 'catt-ed-int8', 'rawi-fasih',
- 'barq']
+from text2tashkeel import available_models, DEFAULT_MODEL, BUNDLED, EXTERNAL, UNCONSTRAINED
+DEFAULT_MODEL                         # 'rawi-ensemble'
+len(available_models())               # 11
+available_models(bundled_only=True)   # ['rawi-ensemble', 'rawi-v2-int8', 'rawi-v3-int8']
+sorted(EXTERNAL)                      # ['barq', 'rawi-fasih']
+sorted(UNCONSTRAINED)                 # ['barq', 'bilstm', 'catt-ed-int8', 'catt-int8', 'libtashkeel', 'rawi-v3-int8', 'shakkala-int8']
 ```
 
-See [Models and benchmarks](08-models-and-benchmarks.md) for what each model
-is, the [full report](10-benchmark-report.md) for accuracy, latency, and
-size, and [Combining models](09-combining-models.md) for the where and which
-split.
+- `available_models(bundled_only=False) -> list[str]` gives the 11 names: `rawi-ensemble`, `rawi-v2`, `rawi-v2-int8`, `rawi-v3-int8`, `bilstm`, `libtashkeel`, `shakkala-int8`, `catt-int8`, `catt-ed-int8`, `rawi-fasih`, `barq`. With `bundled_only=True`, it gives only the names in `BUNDLED`.
+- `BUNDLED`: the names whose files are in the wheel. These names work offline.
+- `EXTERNAL`: the GPL-3.0 names that download from their GitHub repositories on first use, with no extra package. See [Third-party models](12-install-models-cli.md#third-party-models).
+- `UNCONSTRAINED`: the names with no constraint decoder. These models can change a letter of the input.
+- Each other name downloads its files from Hugging Face on first use. This needs the `hf` extra (`pip install "text2tashkeel[hf]"`). With no extra, the call raises `FileNotFoundError` with the name of the Hugging Face repository.
 
-`available_models(bundled_only=True)` returns only the models whose weights
-ship in the wheel (the INT8 singles plus the stitched flagship). These run
-offline with no download. The fp32 variants are fetched from Hugging Face
-on first use when the `hf` extra is installed (`pip install
-text2tashkeel[hf]`). Without it, requesting one raises a
-`FileNotFoundError` naming the model's Hugging Face repo.
+[Models and benchmarks](08-models-and-benchmarks.md) tells what each model is.
 
-`text2tashkeel.EXTERNAL` is the set of third-party names, `rawi-fasih` and
-`barq`. They download from their GitHub repositories on first use; see
-[Third-party models](12-install-models-cli.md#third-party-models).
+## `Diacritizer`
 
-## `text2tashkeel.register_model(name, onnx_path, vocab_path=None, *, arch="rawi", threshold=0.5)`
+```python
+Diacritizer(model="rawi-ensemble", providers=None, waqf=False,
+            preserve_orthography=None, respect_existing=None, allow_restoration=None)
+```
 
-Register a model from your own files, such as one trained on a different
-corpus, so `Diacritizer(name)` can use it.
+| Parameter | Default | Effect |
+| :--- | :--- | :--- |
+| `model` | `DEFAULT_MODEL` | A name from `available_models()`. An other name raises `ValueError`. |
+| `providers` | `None` (CPU) | onnxruntime execution providers, for example `["CUDAExecutionProvider", "CPUExecutionProvider"]`. |
+| `waqf` | `False` | Drop the case and mood endings with `pausal`, which gives the spoken pausal form. |
+| `preserve_orthography` | `None` (on) | The model cannot change a letter that the input spells, for example `آ` to `أ`. |
+| `respect_existing` | `None` (on) | The model keeps each mark that the input has. |
+| `allow_restoration` | `None` (off) | The model can add a hamza to a letter that has none, for example `أ` for a bare `ا`. |
 
-| Parameter | Notes |
-|-----------|-------|
-| `name` | the model name to register (reusing a name overrides it) |
-| `onnx_path` | your exported ONNX |
-| `vocab_path` | matching vocab JSON (`char_to_idx`/`diac_to_idx` for `rawi`/`two-head`/`stitched`, maps JSON for `libtashkeel`, omit for `bilstm`) |
-| `arch` | decode to use: `"rawi"` (single head), `"two-head"`, `"stitched"`, `"bilstm"`, `"libtashkeel"`, `"catt"`, `"catt-ed"`, `"shakkala"` |
-| `threshold` | presence threshold for two-head models (default 0.5) |
+The three constraint flags apply to `rawi-ensemble`, `rawi-v2`, `rawi-v2-int8` and `rawi-fasih`. `None` gives the default. A constraint flag that is not `None` on a name in `UNCONSTRAINED` raises `ValueError` at once. With the default flags, the output with each Arabic mark removed is equal to the input with each Arabic mark removed.
+
+The onnxruntime session loads on the first call. A constraint flag that is not `None` loads it in the constructor.
+
+```python
+from text2tashkeel import Diacritizer
+Diacritizer().diacritize("اكرم محمد ابراهيم")                          # 'اَكْرَمَ مُحَمَّدٌ ابْرَاهِيمَ'
+Diacritizer(allow_restoration=True).diacritize("اكرم محمد ابراهيم")  # 'أَكْرَمَ مُحَمَّدٌ إبْرَاهِيمَ'
+```
+
+### `.diacritize(text: str) -> str`
+
+Returns *text* with the predicted marks, NFC-normalized. With `waqf=True`, it applies `pausal` to the result. `d(text)` is the same call. Give one sentence for each call: [Inference pipeline](04-inference-pipeline.md#batching) tells why.
+
+### `.logits(text: str)`
+
+Returns `(bare, logits, classes)`:
+
+- `bare`: the NFD base characters of *text*.
+- `logits`: a `[len(bare), n_classes]` array before any decision, or `None` when there is nothing to mark.
+- `classes`: the diacritic string of each class.
+
+Only `rawi-v2` and `rawi-v2-int8` support it. An other model raises `NotImplementedError`.
+
+### `.decode(bare: str, classes_per_char) -> str`
+
+Puts one class id on each character of *bare*, as the model does, and returns the NFC text. The same models support it.
+
+```python
+d = Diacritizer("rawi-v2-int8")
+bare, logits, classes = d.logits("كتب")
+logits.shape                              # (3, 75)
+d.decode(bare, logits.argmax(-1))         # 'كَتَبَ'
+```
+
+### `.backend`
+
+The private backend object of the model. It is not a stable interface.
+
+## `diacritize(text, model="rawi-ensemble", waqf=False) -> str`
+
+The same as `Diacritizer(model).diacritize(text)`, with one shared `Diacritizer` for each model name. Use it in short scripts. A service that needs `providers` or a constraint flag makes its own `Diacritizer`.
+
+## `pausal(text, phrase_final_only=False) -> str`
+
+Removes the case and mood ending of each Arabic word of vowelled *text*, which gives the pausal (waqf) form. Latin letters, digits, punctuation and white space do not change. With `phrase_final_only=True`, only the last word before punctuation or the end of the text changes.
+
+```python
+from text2tashkeel import pausal
+pausal("ذَهَبَ الوَلَدُ إِلَى المَدْرَسَةِ")                           # 'ذَهَب الوَلَد إِلَى المَدْرَسَة'
+pausal("ذَهَبَ الوَلَدُ إِلَى المَدْرَسَةِ", phrase_final_only=True)   # 'ذَهَبَ الوَلَدُ إِلَى المَدْرَسَة'
+```
+
+## `register_model(name, onnx_path, vocab_path=None, *, arch="rawi", threshold=0.5)`
+
+Makes `Diacritizer(name)` load your own ONNX file. A name that exists already gets the new model.
+
+| `arch` | `onnx_path` | `vocab_path` |
+| :--- | :--- | :--- |
+| `rawi` | single-head rawi model | vocab JSON with `char_to_idx` and `diac_to_idx` |
+| `two-head` | presence and value heads; `threshold` is the presence threshold | the same vocab JSON |
+| `stitched` | one graph with a gate and a value model, as `rawi-ensemble` | the same vocab JSON |
+| `bilstm` | BiLSTM with attention | none |
+| `libtashkeel` | libtashkeel model | maps JSON |
+| `catt` | CATT encoder-only model | none |
+| `catt-ed` | CATT encoder | CATT decoder ONNX |
+| `shakkala` | Shakkala model | a directory with `input_vocab_to_int.json` and `output_int_to_vocab.json` |
+
+An other `arch` value raises `ValueError`.
 
 ```python
 from text2tashkeel import register_model, Diacritizer
@@ -50,126 +121,22 @@ register_model("my-rawi", "my_model.onnx", "my_vocab.json", arch="rawi")
 Diacritizer("my-rawi").diacritize("نص عربي")
 ```
 
-## `text2tashkeel.Diacritizer`
-
-```python
-Diacritizer(model="rawi-ensemble", providers=["CPUExecutionProvider"])
-```
-
-A reusable diacritizer holding one onnxruntime session.
-
-| Parameter | Type | Default | Notes |
-|-----------|------|---------|-------|
-| `model` | `str` | `"rawi-ensemble"` | a name from `available_models()` |
-| `providers` | `list[str]` | `["CPUExecutionProvider"]` | e.g. `["CUDAExecutionProvider", "CPUExecutionProvider"]` if you have GPU ORT |
-| `waqf` | `bool` | `False` | drop the case and mood endings, for speech |
-| `preserve_orthography` | `bool \| None` | on | the model cannot change a hamza or a madda that the text spells |
-| `respect_existing` | `bool \| None` | on | the model cannot overwrite a mark that the text has |
-| `allow_restoration` | `bool \| None` | off | the model can add a hamza to a letter that has none, such as `أ` for a bare `ا` |
-
-With the default constraints, the output with all Arabic marks removed is
-equal to the input with all Arabic marks removed. To let the model restore a
-hamza, pass `allow_restoration=True`.
-
-`text2tashkeel.UNCONSTRAINED` is the set of models with no constraint
-decoder. These models can change a letter of the input, and a constraint
-flag on them raises `ValueError`:
-
-```python
->>> sorted(UNCONSTRAINED)
-['barq', 'bilstm', 'catt-ed-int8', 'catt-int8', 'libtashkeel',
- 'rawi-v3-int8', 'shakkala-int8']
-```
-
-A bad `model` name raises `ValueError`. The onnxruntime session builds
-lazily on first use, so constructing a `Diacritizer` is cheap. The cost is
-paid on the first `diacritize` call.
-
-```python
-Diacritizer("libtashkeel")        # pick a model
-Diacritizer("rawi-v2-int8")       # the small quantized model
-```
-
-### `.diacritize(text: str) -> str`
-
-Diacritize one sentence or string. This strips any existing marks first, so
-it is safe to pass already-diacritized text, which is then re-diacritized.
-It returns NFC-normalized output. An empty or whitespace-only input returns
-itself.
-
-```python
-from text2tashkeel import Diacritizer
-d = Diacritizer()
-d.diacritize("نص عربي")     # 'نَصَّ عَرَبِي'
-d("نص عربي")                # __call__ is an alias for .diacritize
-```
-
-Process one sentence per call. Do not pad and batch (see
-[batching](04-inference-pipeline.md#batching)). For throughput, run
-multiple calls across threads, since onnxruntime releases the GIL during
-inference.
-
-### `.backend`
-
-The internal backend object for the chosen model. Its `.sess` attribute is
-the underlying `onnxruntime.InferenceSession`, useful for advanced needs
-such as raw logits or custom decoding. Each model has a different ONNX I/O
-signature (rawi: `input → output`, rawi-ensemble: `input → gated_cls`,
-`bilstm`: `input_ids → logits`, `libtashkeel`: three inputs). See
-[the inference page](04-inference-pipeline.md#42-the-onnx-contract) and
-`examples/06_raw_onnx.py`.
-
-```python
-d = Diacritizer("bilstm")
-sess = d.backend.sess
-import numpy as np
-ids = np.array([[14, 9, 11]], dtype=np.int64)               # (batch, seq_len)
-logits = sess.run(["logits"], {"input_ids": ids})[0]        # (batch, seq_len, 15)
-```
-
-## `text2tashkeel.diacritize(text, model="rawi-ensemble") -> str`
-
-A module-level convenience function that uses a shared, lazily created
-default `Diacritizer` per model name. It suits quick scripts.
-
-```python
-from text2tashkeel import diacritize
-diacritize("هذا كتاب مفيد")
-diacritize("هذا كتاب مفيد", model="libtashkeel")
-```
-
-For repeated use in long-running services, construct your own
-`Diacritizer` instead, so you control the model and providers.
-
 ## CLI
 
-Installed as the `text2tashkeel` command (and runnable as `python -m
-text2tashkeel`).
+The `text2tashkeel` command and `python -m text2tashkeel` are the same.
+
+| Flag | Effect |
+| :--- | :--- |
+| `text ...` | The text to diacritize. With no text, the command reads standard input, one line at a time; an empty line stays empty. |
+| `-m`, `--model` | A name from `available_models()`. Default `rawi-ensemble`. |
+| `-w`, `--waqf` | Drop the case and mood endings (pausal form). |
+| `-h`, `--help` | Show the flags. |
 
 ```bash
-text2tashkeel "الحمد لله رب العالمين"     # argument
-echo "محمد رسول الله" | text2tashkeel      # stdin, line by line
-text2tashkeel < input.txt > output.txt     # file via redirection
+text2tashkeel "كتب محمد"
+echo "كتب محمد" | text2tashkeel -m rawi-v2-int8 --waqf
 ```
 
-It diacritizes each input line and prints the result. Blank lines pass
-through unchanged.
-
-## Internals (private, for the curious)
-
-In the private modules of `text2tashkeel`:
-
-| Name | What it is |
-|------|------------|
-| `_baselines._strip(text)` | NFC-normalize and remove the tashkeel marks |
-| `_baselines._BILSTM_C2I` | bilstm's 54-symbol vocabulary (must match the trained tokenizer) |
-| `_baselines._BILSTM_ID2LABEL` | bilstm's class index (0 to 14) → diacritic string |
-| `_baselines._BilstmBackend` / `_rawi._RawiBackend` / `_baselines._LibtashkeelBackend` | the per-model encode/decode logic |
-| `_registry.build_backend(name)` | construct (and cache) a backend by name |
-
-`tests/test_vocab.py` covers these vocabulary tables, because a mismatch
-would silently corrupt every prediction. `tests/test_upstream_parity.py`
-pins the ports to their upstream reference outputs.
-
 ---
-[← Inference pipeline](04-inference-pipeline.md) · [Home](index.md) · [Next →](06-glossary.md)
+
+[← Inference pipeline](04-inference-pipeline.md) · [Home](index.md) · [Glossary →](06-glossary.md)

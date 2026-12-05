@@ -1,5 +1,13 @@
 # 1. Arabic script 101 (for people who read zero Arabic)
 
+<!-- agent-hint:
+covers: the Arabic letters, the vowel marks and why writers omit them
+source: text
+generated: no
+verify: pytest -q tests/test_docs.py
+see: 02-the-diacritization-problem.md, 06-glossary.md
+-->
+
 You do not need to learn Arabic to understand this library. You only need a
 few facts about how the writing system works. This page gives you those
 facts using Latin-letter analogies.

@@ -1,7 +1,15 @@
 # 11. What makes rawi different
 
-`rawi` is TigreGotico's own diacritizer, and it is the default and the most
-accurate model in this toolkit. What makes it distinctive:
+<!-- agent-hint:
+covers: the 75-class rawi label set, hamza and dagger-alef restoration, the where and which split
+source: text2tashkeel/_rawi.py, benchmarks/results/
+generated: no
+verify: pytest -q tests/test_docs.py
+see: 08-models-and-benchmarks.md, 03-architecture.md
+-->
+
+rawi is the diacritizer of TigreGotico, and `rawi-ensemble` is the default
+model of this package. Two properties make rawi different:
 
 > rawi's neural network is the least novel thing about it. It is a plain
 > 2-layer BiLSTM with no attention, the kind of diacritizer people built in
@@ -19,7 +27,7 @@ how much of the task the model owns.
 The standard menu is 15 classes. Nearly every diacritizer, including the
 bundled [`bilstm`](07-credits-and-license.md#bilstm) and
 [`libtashkeel`](07-credits-and-license.md#libtashkeel), and the external
-[CATT](10-benchmark-report.md#104-external-comparison-catt-and-why-cross-corpus-der-is-slippery),
+CATT (`catt-int8`),
 restores only the standard tashkeel: the three short vowels (fatha a,
 damma u, kasra i), sukun ("no vowel"), shadda ("doubled"), the three
 tanwin (-an/-un/-in), and the shadda combinations. Enumerate every legal
@@ -98,7 +106,7 @@ problem, since it can normalize inconsistent hamza, which the 15-class
 models structurally cannot, and for the same reason its DER is not
 directly comparable to theirs. rawi is graded on extra marks the others
 never attempt
-([§8.3](08-models-and-benchmarks.md#83-two-error-rates-because-der-is-ambiguous)).
+([§8.4](08-models-and-benchmarks.md#84-strict-and-sukun-free-der)).
 
 ## 11.2 Separating where a mark goes from which mark it is
 
@@ -107,62 +115,56 @@ needs two decisions, does it carry a mark (where) and which mark (which),
 and these are best modeled as separable. The rawi family expresses this in
 different forms:
 
-| model | where / which handling | full-test DER |
-|-------|------------------------|-------------:|
-| rawi-v2 | one head, presence and value learned jointly, calibrated where and which | 2.29% |
-| rawi-v3-int8 | one network, two heads: a binary presence head (where) plus a 75-class value head (which), over a shared BiLSTM | 3.04% (DER\* 2.93%, best which-mark of any model) |
-| `rawi-ensemble` | V2 decides where, V3's value head supplies which (best which plus best where), int8, stitched into one ONNX | 2.03% (DER\* 2.94%, WER 7.49%) |
+<!-- results: model-rows -->
 
-rawi-v2 is calibrated. It learns both decisions jointly and
-reaches 2.29% DER. rawi-v3 bakes the split into one architecture through
-two heads sharing an encoder, combined as `sigmoid(presence) > 0.5 ?
-value.argmax : no-mark`. Its value head sets the best DER\* (2.92%) of any
-model. The flagship `rawi-ensemble` pairs rawi-v2's where gate with
-rawi-v3's which head for 2.03% DER, the best overall result. rawi-v3's
-learned presence gate does not match the calibration of an explicitly
-separate gate, so the two-model ensemble still leads.
+| Model | Set | Strict DER % | Sukun-free DER % | WER % | MB | Where and which |
+| :--- | :--- | ---: | ---: | ---: | ---: | :--- |
+| `rawi-ensemble` | all 10,257 | 2.60 | 2.43 | 8.43 | 4.9 | the rawi-v2 network decides where, the rawi-v3 value head decides which; one INT8 graph |
+| `rawi-v2-int8` | all 10,257 | 2.85 | 2.68 | 9.13 | 2.5 | one head decides both |
+| `rawi-v3-int8` | first 1,000 | 3.72 | 2.32 | 12.76 | 2.5 | a presence head (where) and a 75-class value head (which) on one BiLSTM |
 
-The factorization principle and the ceiling analysis are covered in
-[§9](09-combining-models.md). The full rawi family and the ensemble are at
-[§9.3](09-combining-models.md#93-the-rawi-family-and-the-flagship).
+The set is `ours-test-sample`, which is in the rawi training corpus. Compare
+rows with the same "Set" value only. [§8.3](08-models-and-benchmarks.md#83-scores) gives the sources.
 
-## 11.3 Deliberately not novel, and why that is a feature
+The two heads of rawi-v3 combine as `sigmoid(presence) > 0.5 ?
+value.argmax : no-mark`. Its sukun-free DER is the lowest of the three rows,
+but its strict DER is the highest: the presence head is a weaker gate than
+the rawi-v2 network. `rawi-ensemble` uses the rawi-v2 network as the gate
+and the rawi-v3 value head for the mark. [§8.2](08-models-and-benchmarks.md#82-the-default-rawi-ensemble)
+shows the graph.
 
-rawi has no attention, no transformer, and no pretrained char-BERT, all of
-which CATT uses. That plainness is a design choice aligned with the target
-use, running before TTS in a voice pipeline, where latency is
-user-perceived:
+## 11.3 A small network
 
-- About 1 ms per sentence, 2.5 MB int8: a single BiLSTM forward pass.
-- Lossless INT8: with no attention matmuls to degrade, quantizing rawi
-  moves DER by about 0.01 point (2.29% to 2.30% on rawi-v2). The `bilstm`
-  model's Bahdanau attention, by contrast, degrades from 4.95% to 12.89%
-  under the same quantization
-  ([§8.4](08-models-and-benchmarks.md#quantization-is-architecture-dependent)).
-- Pure onnxruntime, no torch, bundled: deployable offline anywhere.
+rawi has no attention, no transformer and no pretrained character model. CATT
+has all three. The small network suits a voice pipeline, where the
+diacritizer runs before the speech synthesizer:
 
-A heavier transformer can model where and which jointly with more
-capacity and is a plausible route to lower DER on a clean benchmark (CATT
-is near-perfect on its own test). rawi's bet is the opposite: a wider
-task, a sharper factorization, and a tiny lossless-quantizing model beat
-raw capacity for this deployment.
+- 2.5 MB INT8: one BiLSTM forward pass for each sentence.
+- INT8 with no measurable loss: the rawi networks have no attention, and
+  their INT8 form stays within 0.05 points of strict DER of the fp32 form.
+  The attention layers of `bilstm` lose accuracy under INT8
+  ([§4.4](04-inference-pipeline.md#int8)).
+- onnxruntime only, no torch, in the wheel: it works offline.
 
-## 11.4 At a glance, versus the others
+The small network has a cost. On each regression set outside the rawi
+training corpus, `barq` and `rawi-fasih` have a lower strict DER than
+`rawi-ensemble` ([benchmark report](10-benchmark-report.md)).
 
-| | task / label space | architecture | distinctive feature |
+## 11.4 Comparison with the other models
+
+| | Label set | Architecture | Property |
 |---|---|---|---|
-| rawi | NFD, 75-class, restores hamza and dagger-alef | plain BiLSTM; V3 adds a second head | broader task, where/which factorization, tiny and lossless int8 |
-| `bilstm` | 15-class tashkeel | BiLSTM + Bahdanau attention | attention, but int8-lossy |
-| `libtashkeel` | 15-target | char plus hint encoder | accepts partial diacritics as hints; taskeen fallback for uncertain endings |
-| CATT | standard tashkeel | char transformer (EO/ED) plus char-BERT pretraining | high capacity; heavier, slower |
+| rawi | NFD, 75 classes, restores hamza and dagger alef | BiLSTM; rawi-v3 adds a second head | wider task, where and which split, INT8 with no measurable loss |
+| `bilstm` | 15 classes | BiLSTM with Bahdanau attention | attention; INT8 loses accuracy |
+| `libtashkeel` | 15 targets | character and hint encoder | takes partial marks as hints |
+| CATT | standard tashkeel | character transformer (encoder-only or encoder-decoder) with character-BERT pretraining | larger and slower |
 
-Bottom line: rawi is not novel as a network. It is an old, small
-architecture on purpose. It is distinctive because it solves a wider task
-(hamza and dagger-alef restoration through NFD labeling) that 15-class
-systems structurally cannot, and its where/which factorization, expressed
-across rawi-v2, rawi-v3, and the ensemble, keeps demonstrating
-that a separate where-signal beats joint learning, all while staying small
-enough to quantize losslessly and run below a millisecond before TTS.
+rawi is a small and old network design. Its label set is wider: it restores
+the hamza and the dagger alef through NFD labels, which a 15-class model
+cannot do. The rawi-v2 network as the where gate and the rawi-v3 value head
+as the which decision give `rawi-ensemble` a lower strict DER than
+`rawi-v2-int8` on all of `ours-test-sample`.
 
 ---
-[← Full benchmark report](10-benchmark-report.md) · [Home](index.md) · [Next →](12-install-models-cli.md)
+
+[← Benchmark report](10-benchmark-report.md) · [Home](index.md) · [Install, models and CLI →](12-install-models-cli.md)

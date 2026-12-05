@@ -1,9 +1,16 @@
 # 3. Architecture, layer by layer
 
-This page walks through a diacritizer end to end. It uses the `rawi` family:
-the default model is the `rawi-ensemble`, and the lean single model
-`rawi-v2-int8` is a plain rawi network, because that is what `Diacritizer()`
-runs. Every bundled model shares the same overall shape:
+<!-- agent-hint:
+covers: the rawi network layer by layer, and the other model families
+source: text2tashkeel/_rawi.py, text2tashkeel/_baselines.py, rawi_v2.vocab.json
+generated: no
+verify: pytest -q tests/test_docs.py
+see: 04-inference-pipeline.md, 08-models-and-benchmarks.md
+-->
+
+This page walks through a diacritizer end to end. It uses the rawi network,
+because the default `rawi-ensemble` is built from rawi networks and
+`rawi-v2-int8` is one rawi network. Every bundled model shares the same overall shape:
 
 ```
 tokenizer → embedding → BiLSTM (reads context both directions) → per-letter classifier
@@ -52,9 +59,10 @@ Each base character maps to its vocabulary ID. Anything unknown maps to
 the model: 236 base characters for rawi-v2 and rawi-v3.
 
 Because rawi works on the NFD form and treats every combining mark as a
-target, it restores not just the short vowels but also the hamza and the
+target, it can restore not only the short vowels but also the hamza and the
 dagger alef, a wider task than the 15-mark systems
-([§11](11-what-makes-rawi-different.md)).
+([§11](11-what-makes-rawi-different.md)). The hamza comes back only with
+`allow_restoration=True`; by default the decoder keeps each input letter.
 
 The exact normalization and decode are in `_RawiBackend` in
 `text2tashkeel/_rawi.py`. The vocabulary lives in
@@ -131,12 +139,12 @@ Same overall shape, different details:
   logit per letter, through a sigmoid, answering "does this carry a mark?")
   and a value head (the C-class scores, answering "which mark?"). A mark is
   applied where `sigmoid(presence) > 0.5`. This makes the where/which split
-  explicit ([§9](09-combining-models.md)).
+  explicit.
 - `rawi-ensemble` (the default) fuses two rawi networks into one ONNX graph:
   rawi-v2 decides where, and rawi-v3's value head decides which. One input,
   one `session.run`, output `gated_cls` (one class per letter). The gating
   math (argmax, compare, select) runs inside the graph
-  ([§9.5](09-combining-models.md#95-stitching-the-ensemble-into-one-onnx-graph)).
+  ([§8.2](08-models-and-benchmarks.md#82-the-default-rawi-ensemble)).
 - `bilstm` (Zain Mahmood) adds Bahdanau (additive) attention after the
   BiLSTM, giving every letter a direct, weighted view of every other letter.
   It uses NFC, a 54-symbol vocabulary (`_BILSTM_C2I` in `_baselines.py`), a
@@ -150,7 +158,7 @@ Same overall shape, different details:
 
 ## 3.8 Where the designs come from
 
-The `rawi` family (V2, V3, and the stitched ONNX ensemble) is
+The rawi models (`rawi-v2`, `rawi-v2-int8`, `rawi-v3-int8` and the stitched `rawi-ensemble`) are
 the original work of TigreGotico (Mike Hansen ran the training). `bilstm`
 is the work of Zain Mahmood, and `libtashkeel` of Musharraf Omer. This
 library re-exports both to ONNX and wraps them. Full attribution and

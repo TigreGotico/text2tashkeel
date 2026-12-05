@@ -21,8 +21,6 @@ import numpy as np
 import onnxruntime as ort
 from huggingface_hub import hf_hub_download
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from benchmarks.benchmark import split_lines
 
 N_CLASSES = 75
 
@@ -44,7 +42,8 @@ def main() -> None:
     c2i = dict(vocab["char_to_idx"])
     unk = c2i.get("<UNK>", 1)
     sents = []
-    for line in split_lines("test"):
+    test = hf_hub_download("TigreGotico/arabic_diacritized_text", "test.txt", repo_type="dataset")
+    for line in filter(None, map(str.strip, open(test, encoding="utf-8"))):
         ids = bare_ids(line, c2i, unk)
         if 0 < len(ids) <= args.max_len:
             sents.append(ids)
