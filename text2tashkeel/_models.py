@@ -189,6 +189,7 @@ class _RawiBackend:
         v = json.loads(Path(vocab_path).read_text(encoding="utf-8"))
         self.c2i = dict(v["char_to_idx"])
         self.i2d = {i: s for s, i in dict(v["diac_to_idx"]).items()}
+        self.i2a = _arabic_classes(self.i2d)
         self.unk = self.c2i.get("<UNK>", 1)
         self.sess = _session(onnx_path, providers)
         # Constrained decoding — see text2tashkeel/orthography.py. The classes
@@ -200,10 +201,7 @@ class _RawiBackend:
 
     @staticmethod
     def _normalize(text: str) -> str:
-        return "".join(
-            c for c in unicodedata.normalize("NFD", text)
-            if unicodedata.category(c) != "So"
-        )
+        return unicodedata.normalize("NFD", text)
 
     def _logits(self, text: str):
         """Return (bare_chars, logits[T, C]) on the NFD base sequence.
@@ -294,7 +292,7 @@ class _RawiBackend:
         bare, pred = self._predict(text)
         if not bare:
             return text
-        return self.decode(bare, pred)
+        return _render(text, bare, pred, self.i2a)
 
 
 # ── rawi V3 (two-head gated) ─────────────────────────────────────────────────
@@ -309,6 +307,7 @@ class _RawiV3Backend:
         v = json.loads(Path(vocab_path).read_text(encoding="utf-8"))
         self.c2i = dict(v["char_to_idx"])
         self.i2d = {i: s for s, i in dict(v["diac_to_idx"]).items()}
+        self.i2a = _arabic_classes(self.i2d)
         self.unk = self.c2i.get("<UNK>", 1)
         self.threshold = threshold
         self.sess = _session(onnx_path, providers)
@@ -334,12 +333,7 @@ class _RawiV3Backend:
         bare, gate, cls = self._predict(text)
         if not bare:
             return text
-        out = []
-        for ch, g, c in zip(bare, gate, cls):
-            out.append(ch)
-            if g and unicodedata.category(ch).startswith("L"):
-                out.append(self.i2d[int(c)])
-        return unicodedata.normalize("NFC", "".join(out))
+        return _render(text, bare, cls, self.i2a, gate)
 
 
 # ── libtashkeel ────────────────────────────────────────────────────────────
@@ -436,6 +430,39 @@ class _LibtashkeelBackend:
 _MARK_SET = {chr(c) for c in range(0x64B, 0x653)}
 
 
+def _kept_marks(text: str) -> list[str]:
+    """Per base char of the NFD text: the non-Arabic marks on it (é keeps its
+    acute)."""
+    kept = []
+    for c in unicodedata.normalize("NFD", text):
+        if unicodedata.category(c) != "Mn":
+            kept.append("")
+        elif kept and not _is_arabic_mark(c):
+            kept[-1] += c
+    return kept
+
+
+def _is_arabic_mark(c: str) -> bool:
+    return "\u0610" <= c <= "\u06ff"
+
+
+def _arabic_classes(i2d: dict) -> dict:
+    """The class table without its non-Arabic marks: the output takes those from
+    the source, never from the model."""
+    return {i: "".join(c for c in s if _is_arabic_mark(c)) for i, s in i2d.items()}
+
+
+def _render(text: str, bare: str, cls, i2a: dict, gate=None) -> str:
+    """Recompose *bare* with one class per letter and the source's own
+    non-Arabic marks. A letter whose *gate* is False gets no class."""
+    out = []
+    for i, (ch, kept, c) in enumerate(zip(bare, _kept_marks(text), cls)):
+        out.append(ch + kept)
+        if unicodedata.category(ch).startswith("L") and (gate is None or gate[i]):
+            out.append(i2a[int(c)])
+    return unicodedata.normalize("NFC", "".join(out))
+
+
 def _marks_of(text: str) -> np.ndarray:
     """Per base character of `text`: True if it carries any tashkeel mark.
     Walks the NFC string, attaching trailing marks to the preceding base char."""
@@ -515,16 +542,7 @@ class _EnsembleBackend:
                     if ((self.value.respect_existing and marks - _ORTHO_MARKS)
                             or (self.value.preserve_orthography and marks & _ORTHO_MARKS)):
                         gate[i] = True
-        out = []
-        for i, (ch, c) in enumerate(zip(bare, cls)):
-            if unicodedata.category(ch).startswith("L"):
-                mark = self.value.i2d[int(c)]
-                if mark and gate is not None and not gate[i]:
-                    mark = ""
-                out.append(ch + mark)
-            else:
-                out.append(ch)
-        return unicodedata.normalize("NFC", "".join(out))
+        return _render(text, bare, cls, self.value.i2a, gate)
 
 
 # ── stitched single-ONNX ensemble ────────────────────────────────────────────
@@ -545,6 +563,7 @@ class _StitchedEnsembleBackend:
         v = json.loads(Path(vocab_path).read_text(encoding="utf-8"))
         self.c2i = dict(v["char_to_idx"])
         self.i2d = {i: s for s, i in dict(v["diac_to_idx"]).items()}
+        self.i2a = _arabic_classes(self.i2d)
         self.unk = self.c2i.get("<UNK>", 1)
         self.sess = _session(onnx_path, providers)
         self.preserve_orthography = preserve_orthography
@@ -589,11 +608,7 @@ class _StitchedEnsembleBackend:
                         cls[i] = project_class(
                             classes, int(cls[i]), marks, self.allow_restoration)
 
-        out = "".join(
-            ch + (self.i2d[int(c)] if unicodedata.category(ch).startswith("L") else "")
-            for ch, c in zip(bare, cls)
-        )
-        return unicodedata.normalize("NFC", out)
+        return _render(text, bare, cls, self.i2a)
 
 
 # ── shakkala (third-party baseline) ──────────────────────────────────────────
