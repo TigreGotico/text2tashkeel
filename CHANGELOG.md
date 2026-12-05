@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.0a3](https://github.com/TigreGotico/text2tashkeel/tree/2.0.0a3) (2026-12-05)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/2.0.0a2...2.0.0a3)
+
+**Merged pull requests:**
+
+- docs: first-call time and size of each model on a cold cache [\#74](https://github.com/TigreGotico/text2tashkeel/pull/74) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [2.0.0a2](https://github.com/TigreGotico/text2tashkeel/tree/2.0.0a2) (2026-12-05)
 
 [Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/2.0.0a1...2.0.0a2)
