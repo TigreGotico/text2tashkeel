@@ -70,6 +70,28 @@ A reusable diacritizer holding one onnxruntime session.
 |-----------|------|---------|-------|
 | `model` | `str` | `"rawi-ensemble"` | a name from `available_models()` |
 | `providers` | `list[str]` | `["CPUExecutionProvider"]` | e.g. `["CUDAExecutionProvider", "CPUExecutionProvider"]` if you have GPU ORT |
+| `waqf` | `bool` | `False` | drop the case and mood endings, for speech |
+| `preserve_orthography` | `bool \| None` | on | the model cannot change a hamza or a madda that the text spells |
+| `respect_existing` | `bool \| None` | on | the model cannot overwrite a mark that the text has |
+| `allow_restoration` | `bool \| None` | off | the model can add a hamza to a letter that has none, such as `أ` for a bare `ا` |
+
+With the default constraints, the output with all Arabic marks removed is
+equal to the input with all Arabic marks removed. To let the model restore a
+hamza, pass `allow_restoration=True`.
+
+`text2tashkeel.UNCONSTRAINED` is the set of models with no constraint
+decoder. These models can change a letter of the input, and a constraint
+flag on them raises `ValueError`:
+
+```python
+>>> sorted(UNCONSTRAINED)
+['barq', 'bilstm', 'bilstm-int8', 'catt', 'catt-ed', 'catt-ed-int8',
+ 'catt-int8', 'libtashkeel', 'rawi-v2+rawi-v3', 'rawi-v2-int8+rawi-v3-int8',
+ 'rawi-v3', 'rawi-v3-int8', 'shakkala', 'shakkala-int8']
+```
+
+An ensemble takes the constraints of its value model, so `bilstm+rawi` has
+the constraint decoder and `rawi-v2+rawi-v3` does not.
 
 A bad `model` name raises `ValueError`. The onnxruntime session builds
 lazily on first use, so constructing a `Diacritizer` is cheap. The cost is

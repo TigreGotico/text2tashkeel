@@ -15,9 +15,10 @@ Diacritizer("rawi-v2-int8").diacritize("بسم الله الرحمن الرحي�
 ```
 
 Most diacritizers add only the short-vowel marks, and only to text that is
-already spelled correctly. The default rawi models also restore the hamza
-(ء) and the silent dagger-alef, so they fix real, inconsistently spelled
-input, such as a bare `ا` typed for `أ`, not just clean text. See
+already spelled correctly. The rawi models can also restore the hamza
+(ء) and the silent dagger-alef with `allow_restoration=True`, so they fix
+real, inconsistently spelled input, such as a bare `ا` typed for `أ`, not
+just clean text. By default they keep each letter of the input. See
 [what makes rawi different](docs/11-what-makes-rawi-different.md#111-a-wider-task-rawi-restores-hamza-and-the-dagger-alef-not-just-vowels)
 for the reasons and the method.
 

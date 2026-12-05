@@ -23,14 +23,14 @@ from __future__ import annotations
 from functools import lru_cache
 
 from ._models import (
-    DEFAULT_MODEL, BUNDLED, EXTERNAL, available_models, build_backend, register_model,
+    DEFAULT_MODEL, BUNDLED, EXTERNAL, UNCONSTRAINED, available_models, build_backend, register_model,
 )
 from .waqf import pausal
 from .version import __version__
 
 __all__ = [
     "Diacritizer", "diacritize", "available_models", "register_model",
-    "pausal", "DEFAULT_MODEL", "BUNDLED", "EXTERNAL", "__version__",
+    "pausal", "DEFAULT_MODEL", "BUNDLED", "EXTERNAL", "UNCONSTRAINED", "__version__",
 ]
 
 
@@ -63,12 +63,14 @@ class Diacritizer:
             none — the defective-spelling fix (bare ⟨ا⟩ typed for ⟨أ⟩) these
             models are built to do. This is why the rule is asymmetric: dropping
             a written mark is always wrong, adding one to a silent letter is the
-            job. On by default.
+            job. Off by default, so the output keeps every letter of the input.
 
     The three constraints apply to the models that decode with them: ``rawi``,
     ``rawi-v2``, ``rawi-ensemble``, their INT8 variants, and the ensembles whose
-    value model is one of them. Left at ``None``, a constraint is on where the
-    model supports it. Set on any other model, it raises :class:`ValueError`.
+    value model is one of them. Left at ``None``, a constraint takes its default
+    where the model supports it. Set on any other model, it raises
+    :class:`ValueError`. The models in ``UNCONSTRAINED`` have no constraint
+    decoder and can change a letter.
 
     The onnxruntime session is built lazily on first use, so constructing a
     ``Diacritizer`` is cheap. A constraint set explicitly builds the session at

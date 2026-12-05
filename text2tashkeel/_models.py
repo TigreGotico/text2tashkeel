@@ -185,7 +185,7 @@ class _RawiBackend:
     def __init__(self, onnx_path: Path, vocab_path: Path, providers=None,
                  preserve_orthography: bool = True,
                  respect_existing: bool = True,
-                 allow_restoration: bool = True) -> None:
+                 allow_restoration: bool = False) -> None:
         v = json.loads(Path(vocab_path).read_text(encoding="utf-8"))
         self.c2i = dict(v["char_to_idx"])
         self.i2d = {i: s for s, i in dict(v["diac_to_idx"]).items()}
@@ -559,7 +559,7 @@ class _StitchedEnsembleBackend:
     def __init__(self, onnx_path: Path, vocab_path: Path, providers=None,
                  preserve_orthography: bool = True,
                  respect_existing: bool = True,
-                 allow_restoration: bool = True) -> None:
+                 allow_restoration: bool = False) -> None:
         v = json.loads(Path(vocab_path).read_text(encoding="utf-8"))
         self.c2i = dict(v["char_to_idx"])
         self.i2d = {i: s for s, i in dict(v["diac_to_idx"]).items()}
@@ -859,6 +859,15 @@ BUNDLED = frozenset({
 # Third-party models that download from their upstream repository on first use.
 EXTERNAL = frozenset({"rawi-fasih", "barq"})
 
+# Models with no constraint decoder: their decider (the model itself, or an
+# ensemble's value model) is not a _RawiBackend or _StitchedEnsembleBackend. They
+# can change a letter, and a constraint flag on them raises ValueError.
+UNCONSTRAINED = frozenset({
+    "bilstm", "bilstm-int8", "rawi-v3", "rawi-v3-int8", "libtashkeel",
+    "shakkala", "shakkala-int8", "catt", "catt-int8", "catt-ed", "catt-ed-int8",
+    "rawi-v2+rawi-v3", "rawi-v2-int8+rawi-v3-int8", "barq",
+})
+
 # Architecture name → backend factory for register_model(). A model trained on a
 # different corpus typically reuses the rawi single-head ("rawi") or two-head
 # ("rawi-v3") decode with its own ONNX + vocab.
@@ -931,10 +940,9 @@ def _build(model: str, providers_key):
     return _REGISTRY[model](list(providers_key) if providers_key else None)
 
 
-#: The orthography constraints, all on. This is the default because both are
-#: correctness, not preference: a model may not rewrite a letter the writing
-#: spells, and may not overwrite a mark a human wrote.
-_DEFAULT_CONSTRAINTS = (True, True, True)
+#: The default constraints: a model may not rewrite a letter the writing spells,
+#: may not overwrite a mark a human wrote, and may not restore a hamza.
+_DEFAULT_CONSTRAINTS = (True, True, False)
 
 
 def _apply_constraints(backend, preserve_orthography, respect_existing,
@@ -965,8 +973,9 @@ def build_backend(model: str, providers=None, *,
                   allow_restoration: bool | None = None):
     """Build (or fetch from cache) the backend for *model*.
 
-    A constraint left at ``None`` takes the model's own behaviour: on, for the
-    models that support it. Setting one on a model whose decoder cannot honour
+    A constraint left at ``None`` takes its default on the models that support
+    it: ``preserve_orthography`` and ``respect_existing`` on,
+    ``allow_restoration`` off. Setting one on a model whose decoder cannot honour
     it raises :class:`ValueError`, because a silently ignored flag gives the
     caller a result they did not ask for.
 
@@ -992,7 +1001,7 @@ def build_backend(model: str, providers=None, *,
             f"a model that decodes with them: rawi, rawi-v2, rawi-ensemble, their "
             f"INT8 variants, or an ensemble whose value model is one of them"
         )
-    constraints = tuple(True if v is None else v for v in requested.values())
+    constraints = tuple(d if v is None else v for v, d in zip(requested.values(), _DEFAULT_CONSTRAINTS))
     if constraints == _DEFAULT_CONSTRAINTS:
         return shared
     fresh = _REGISTRY[model](list(providers) if providers else None)

@@ -117,7 +117,7 @@ def source_marks(text: str, normalize) -> Tuple[str, List[Set[str]]]:
 def allowed_classes(
     classes: Sequence[str],
     marks_here: Set[str],
-    allow_restoration: bool = True,
+    allow_restoration: bool = False,
 ) -> List[int]:
     """Which class ids may be chosen for a letter carrying *marks_here*.
 
@@ -162,7 +162,7 @@ def project_class(
     classes: Sequence[str],
     predicted: int,
     marks_here: Set[str],
-    allow_restoration: bool = True,
+    allow_restoration: bool = False,
 ) -> int:
     """Move a predicted class into the subspace the writing allows.
 
