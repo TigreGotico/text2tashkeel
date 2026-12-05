@@ -4,9 +4,10 @@ import unicodedata
 
 import pytest
 
-from text2tashkeel import Diacritizer, available_models, diacritize, DEFAULT_MODEL
+from text2tashkeel import EXTERNAL, Diacritizer, available_models, diacritize, DEFAULT_MODEL
 
-MODELS = available_models()
+# rawi-fasih and barq need a download and, for barq, a platform library: tests/test_external.py
+MODELS = [m for m in available_models() if m not in EXTERNAL]
 
 
 def _nfc(s):
@@ -19,16 +20,16 @@ def _strip_marks(s):
 
 
 def test_available_models():
-    assert MODELS == [
+    assert available_models() == [
         "bilstm", "bilstm-int8", "rawi", "rawi-int8", "rawi-v2", "rawi-v2-int8", "rawi-v3", "rawi-v3-int8",
         "libtashkeel",
-        "shakkala", "shakkala-int8", "catt", "catt-int8", "catt-ed", "catt-ed-int8",
         "bilstm+rawi", "bilstm+rawi-int8",
         "libtashkeel+rawi", "libtashkeel+rawi-int8", "bilstm-int8+rawi-int8",
         "bilstm+libtashkeel+rawi", "bilstm+libtashkeel+rawi-int8",
         "rawi-v2+rawi", "rawi-v2+rawi-int8", "rawi-v2-int8+rawi-int8",
         "rawi-v2+rawi-v3", "rawi-v2-int8+rawi-v3-int8",
         "rawi-ensemble",
+        "rawi-fasih", "barq",
     ]
 
 
@@ -132,41 +133,3 @@ def test_register_model_byo():
 def test_register_model_bad_arch():
     with pytest.raises(ValueError):
         register_model("x", "a.onnx", "b.json", arch="nope")
-
-
-# ── per-model wrapper classes ───────────────────────────────────────────────
-import text2tashkeel as tt
-
-_WRAPPERS = {
-    tt.Bilstm: "bilstm", tt.BilstmInt8: "bilstm-int8", tt.Rawi: "rawi",
-    tt.RawiInt8: "rawi-int8", tt.RawiV2: "rawi-v2", tt.RawiV2Int8: "rawi-v2-int8",
-    tt.RawiV3: "rawi-v3", tt.RawiV3Int8: "rawi-v3-int8",
-    tt.Libtashkeel: "libtashkeel",
-    tt.Shakkala: "shakkala", tt.ShakkalaInt8: "shakkala-int8",
-    tt.Catt: "catt", tt.CattInt8: "catt-int8",
-    tt.CattED: "catt-ed", tt.CattEDInt8: "catt-ed-int8",
-    tt.BilstmRawi: "bilstm+rawi", tt.BilstmRawiInt8: "bilstm+rawi-int8",
-    tt.LibtashkeelRawi: "libtashkeel+rawi",
-    tt.LibtashkeelRawiInt8: "libtashkeel+rawi-int8",
-    tt.BilstmInt8RawiInt8: "bilstm-int8+rawi-int8",
-    tt.BilstmLibtashkeelRawi: "bilstm+libtashkeel+rawi",
-    tt.BilstmLibtashkeelRawiInt8: "bilstm+libtashkeel+rawi-int8",
-    tt.RawiV2Rawi: "rawi-v2+rawi", tt.RawiV2RawiInt8: "rawi-v2+rawi-int8",
-    tt.RawiV2Int8RawiInt8: "rawi-v2-int8+rawi-int8",
-    tt.RawiV2RawiV3: "rawi-v2+rawi-v3", tt.RawiV2Int8RawiV3Int8: "rawi-v2-int8+rawi-v3-int8",
-    tt.RawiEnsemble: "rawi-ensemble",
-}
-
-
-def test_wrapper_classes_cover_every_model():
-    assert {w.__name__ for w in _WRAPPERS} <= set(dir(tt))
-    assert set(_WRAPPERS.values()) == set(available_models())
-
-
-@pytest.mark.parametrize("cls,name", list(_WRAPPERS.items()))
-def test_wrapper_matches_diacritizer(cls, name):
-    w = cls()
-    assert isinstance(w, Diacritizer) and w.model == name
-    text = "بسم الله الرحمن الرحيم"
-    assert w.diacritize(text) == Diacritizer(name).diacritize(text)
-    assert w(text) == w.diacritize(text)

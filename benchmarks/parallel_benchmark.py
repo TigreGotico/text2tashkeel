@@ -28,7 +28,7 @@ from multiprocessing import Pool
 os.environ["TT_ORT_THREADS"] = "1"
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from text2tashkeel import available_models  # noqa: E402
+from text2tashkeel import EXTERNAL, available_models  # noqa: E402
 
 # ── metrics (vendored; identical to benchmarks/benchmark.py) ────────────────
 _STRIP = {chr(c) for c in range(0x64B, 0x653)} | {"ٰ"}
@@ -104,7 +104,7 @@ def _work(chunk):
             continue
         for name, d in _MODELS.items():
             s = stats[name]
-            for k, v in zip(_KEYS, score(d.diacritize(gold), gold)):
+            for k, v in zip(_KEYS, score(d.diacritize(_strip(gold)), gold)):
                 s[k] += v
         n += 1
     return n, stats
@@ -121,7 +121,8 @@ def main():
     ap.add_argument("--chunk", type=int, default=1000)
     ap.add_argument("--file", default="test.txt")
     ap.add_argument("--out", default="results_full_test.txt")
-    ap.add_argument("--models", nargs="+", default=available_models())
+    ap.add_argument("--models", nargs="+",
+                    default=[m for m in available_models() if m not in EXTERNAL])
     args = ap.parse_args()
 
     global MAX_LEN
