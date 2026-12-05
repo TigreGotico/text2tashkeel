@@ -10,7 +10,7 @@ import unicodedata
 import pytest
 
 from text2tashkeel import Diacritizer
-from text2tashkeel._models import build_backend
+from text2tashkeel._registry import build_backend
 
 IGNORING = ["rawi-v3-int8", "bilstm-int8", "rawi-v2-int8+rawi-v3-int8"]
 HONOURING = ["rawi-ensemble", "rawi-v2-int8", "rawi-v2-int8+rawi-int8"]

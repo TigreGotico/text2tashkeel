@@ -227,7 +227,7 @@ text2tashkeel -m rawi-v2-int8 "محمد رسول الله"   # lean single model
 ```
 
 The gate models and the OR/AND combine are configurable in
-`_EnsembleBackend` (`text2tashkeel/_models.py`) for experimenting with
+`_EnsembleBackend` (`text2tashkeel/_ensemble.py`) for experimenting with
 other pairings.
 
 ## 9.8 Stitching an ensemble into one ONNX graph

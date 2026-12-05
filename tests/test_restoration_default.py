@@ -6,7 +6,8 @@ import pytest
 
 import text2tashkeel
 from text2tashkeel import EXTERNAL, UNCONSTRAINED, Diacritizer, available_models
-from text2tashkeel._models import _EnsembleBackend, build_backend
+from text2tashkeel._ensemble import _EnsembleBackend
+from text2tashkeel._registry import build_backend
 
 ARABIC_MARKS = {chr(c) for c in range(0x64B, 0x653)} | {"ٰ"}
 

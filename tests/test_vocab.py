@@ -4,11 +4,8 @@ prediction, so these are the most important tests in the suite."""
 import json
 from pathlib import Path
 
-from text2tashkeel._models import (
-    _BILSTM_C2I,
-    _BILSTM_ID2LABEL,
-    _MODELS_DIR,
-)
+from text2tashkeel._baselines import _BILSTM_C2I, _BILSTM_ID2LABEL
+from text2tashkeel._hub import _MODELS_DIR
 
 _BILSTM_SPECIAL = 4  # <PAD> <UNK> <BOS> <EOS>
 

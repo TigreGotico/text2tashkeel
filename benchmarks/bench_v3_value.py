@@ -73,7 +73,8 @@ MAX_LEN = 400
 
 def _init(_):
     global _MODELS
-    from text2tashkeel._models import build_backend, _EnsembleBackend
+    from text2tashkeel._ensemble import _EnsembleBackend
+    from text2tashkeel._registry import build_backend
     _MODELS = {
         "rawi-v2+rawi-int8": _EnsembleBackend(["rawi-v2"], "rawi-int8", "any"),       # 2.20% baseline
         "rawi-v2+rawi-v3": _EnsembleBackend(["rawi-v2"], "rawi-v3", "any"),           # v2 where, v3 value

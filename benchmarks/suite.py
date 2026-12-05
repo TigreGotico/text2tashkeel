@@ -218,11 +218,11 @@ def _cpu_model() -> str:
 
 def model_files(name: str) -> list[dict]:
     """The model files that the backend of *name* opens."""
-    from text2tashkeel import _external, _models
+    from text2tashkeel import _external, _hub, _registry
 
-    _models._build.cache_clear()   # a cached ensemble member opens no file
+    _registry._build.cache_clear()   # a cached ensemble member opens no file
     files: list[str] = []
-    real = {(_models, "_model_path"): _models._model_path, (_external, "fetch"): _external.fetch}
+    real = {(_hub, "_model_path"): _hub._model_path, (_external, "fetch"): _external.fetch}
     for (module, attr), function in real.items():
         def record(arg, function=function):
             files.append(function(arg))
@@ -230,7 +230,7 @@ def model_files(name: str) -> list[dict]:
 
         setattr(module, attr, record)
     try:
-        _models._REGISTRY[name](None)
+        _registry._REGISTRY[name](None)
     finally:
         for (module, attr), function in real.items():
             setattr(module, attr, function)
@@ -244,7 +244,7 @@ def run(set_name: str, set_path: str | None, model_name: str, limit: int = 0) ->
     Without *set_path*, *set_name* is a key of `sets.SETS`.
     """
     import text2tashkeel
-    from text2tashkeel import _models
+    from text2tashkeel import _registry
 
     if set_path:
         gold = [line.strip() for line in Path(set_path).read_text("utf-8").splitlines() if line.strip()]
@@ -284,7 +284,7 @@ def run(set_name: str, set_path: str | None, model_name: str, limit: int = 0) ->
             del os.environ["TT_ORT_THREADS"]
         else:
             os.environ["TT_ORT_THREADS"] = ort_threads
-        _models._build.cache_clear()   # no one-thread session stays for a later caller
+        _registry._build.cache_clear()   # no one-thread session stays for a later caller
     return {
         "set": {"name": set_name, **about, "sentences": len(gold)},
         "model": {"name": model_name, "files": files, "bytes": sum(f["bytes"] for f in files)},

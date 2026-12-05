@@ -57,7 +57,7 @@ dagger alef, a wider task than the 15-mark systems
 ([§11](11-what-makes-rawi-different.md)).
 
 The exact normalization and decode are in `_RawiBackend` in
-`text2tashkeel/_models.py`. The vocabulary lives in
+`text2tashkeel/_rawi.py`. The vocabulary lives in
 `text2tashkeel/models/*.vocab.json`. A unit test (`tests/test_vocab.py`)
 locks the IDs down, because a mismatch would silently corrupt every
 prediction.
@@ -108,7 +108,7 @@ classes include the hamza and the dagger alef. Class 0 means "no mark."
 ## 3.6 The decode, in code
 
 For `rawi-v2-int8`, `Diacritizer.diacritize(text)` works essentially like
-this (see `_RawiBackend` in `text2tashkeel/_models.py`):
+this (see `_RawiBackend` in `text2tashkeel/_rawi.py`):
 
 ```python
 bare = "".join(c for c in nfd_drop_symbols(text)
@@ -139,7 +139,7 @@ Same overall shape, different details:
   ([§9.8](09-combining-models.md#98-stitching-an-ensemble-into-one-onnx-graph)).
 - `bilstm` (Zain Mahmood) adds Bahdanau (additive) attention after the
   BiLSTM, giving every letter a direct, weighted view of every other letter.
-  It uses NFC, a 54-symbol vocabulary (`_BILSTM_C2I` in `_models.py`), a
+  It uses NFC, a 54-symbol vocabulary (`_BILSTM_C2I` in `_baselines.py`), a
   15-class scheme (`_BILSTM_ID2LABEL`), about 4.48 million parameters, and
   an `input_ids → logits` ONNX signature. Its attention is computed with no
   padding mask, one reason every model here runs one sentence per call

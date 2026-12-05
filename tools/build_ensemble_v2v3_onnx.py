@@ -26,7 +26,8 @@ import onnx
 import onnxruntime as ort
 from onnx import TensorProto, compose, helper, numpy_helper
 
-from text2tashkeel._models import _MODELS_DIR, _EnsembleBackend
+from text2tashkeel._ensemble import _EnsembleBackend
+from text2tashkeel._hub import _MODELS_DIR
 
 
 def build(out_path: str, int8: bool = False) -> None:

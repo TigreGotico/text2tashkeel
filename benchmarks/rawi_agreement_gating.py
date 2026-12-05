@@ -23,7 +23,7 @@ import unicodedata
 import numpy as np
 
 from text2tashkeel import Diacritizer
-from text2tashkeel._models import (
+from text2tashkeel._baselines import (
     _BILSTM_C2I as BC2I,
     _BILSTM_UNK as BUNK,
     _strip as nfc_strip,

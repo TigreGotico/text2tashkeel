@@ -92,7 +92,7 @@ def test_unknown_model_raises():
 
 # ── bundling / download / bring-your-own ─────────────────────────────────────
 from text2tashkeel import BUNDLED, register_model            # noqa: E402
-from text2tashkeel._models import _model_path, _MODELS_DIR   # noqa: E402
+from text2tashkeel._hub import _model_path, _MODELS_DIR   # noqa: E402
 
 
 def test_default_is_bundled():
@@ -115,7 +115,7 @@ def test_model_path_unknown_file_errors():
 
 def test_register_model_byo():
     # point at our own bundled rawi-v2 files via the public API → must match rawi-v2-int8
-    from text2tashkeel._models import _REGISTRY, _build
+    from text2tashkeel._registry import _REGISTRY, _build
     try:
         register_model(
             "byo-test",
