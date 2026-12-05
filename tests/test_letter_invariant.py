@@ -6,7 +6,7 @@ import pytest
 from text2tashkeel import EXTERNAL, Diacritizer, available_models
 
 ARABIC_MARKS = {chr(c) for c in range(0x64B, 0x653)} | {"ٰ"}
-SLOW = {"catt-ed", "catt-ed-int8"}
+SLOW = {"catt-ed-int8"}
 MODELS = [m for m in available_models() if m not in EXTERNAL and m not in SLOW]
 INPUTS = [
     "قرأت 3 كتب 📚 today!", "ﷲ ﷺ ﷽ ﻻ", "café قهوة", "abc 123", "ذهب\nالولد",
@@ -35,18 +35,8 @@ def test_output_keeps_every_character(model, text):
 
 # rawi-v3 has no constraint decoder: it writes a hamza on the madda alef.
 @pytest.mark.xfail(strict=True, reason="TigreGotico/text2tashkeel#53")
-@pytest.mark.parametrize("model", ["rawi-v3-int8", "rawi-v2-int8+rawi-v3-int8"])
-def test_rawi_v3_keeps_a_madda(model):
-    assert strip(Diacritizer(model).diacritize("آمن")) == "آمن"
-
-
-def test_ensemble_keeps_its_gate_on_a_symbol():
-    # The gate removes marks that the value model alone writes on this sentence.
-    text = "ذهب الولد إلى المدرسة 📚"
-    gated = Diacritizer("bilstm-int8+rawi-int8").diacritize(text)
-    alone = Diacritizer("rawi-int8").diacritize(text)
-    assert alone.startswith("ذَهَبَ")
-    assert gated.startswith("ذهب ") and gated.endswith(" 📚")
+def test_rawi_v3_keeps_a_madda():
+    assert strip(Diacritizer("rawi-v3-int8").diacritize("آمن")) == "آمن"
 
 
 HARAKAT = {chr(c) for c in range(0x64B, 0x653)} | {"ٰ"}

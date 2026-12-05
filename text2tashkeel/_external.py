@@ -17,6 +17,8 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
+from text2tashkeel import _hub
+
 _RAW = "https://raw.githubusercontent.com/{repo}/{commit}/{path}"
 
 _FASIH = ("riadassoum/Fasih", "2018299b0e5128d6b1ac63933758acfa6ebf76f8")
@@ -72,7 +74,7 @@ def fetch(name: str) -> str:
     return str(target)
 
 
-class BarqBackend:
+class BarqBackend(_hub._Backend):
     """BARQ, a statistical and neural diacritizer in one native library
     (github.com/PlanetBlindTech/barq, GPL-3.0).
 
@@ -84,7 +86,6 @@ class BarqBackend:
     leaves the letters as written.
     """
 
-    constrained = False
 
     def __init__(self) -> None:
         lib_path = os.environ.get("TEXT2TASHKEEL_BARQ_LIB")

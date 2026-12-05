@@ -25,16 +25,12 @@ corpus (train/test/val splits).
 |------|---------|
 | `benchmark.py` | Stream a split, score all models (DER / DER\* / WER). `--limit N`, or `-1` for full. |
 | `parallel_benchmark.py` | Full-file scoring parallelized across cores (for the 820k-line splits). Pin BLAS threads — see its header. |
-| `quantize.py` | Rebuild `bilstm.int8.onnx` from `bilstm.onnx`. |
-| `rawi_confidence_filter.py` | §9.3 — confidence-threshold filter on rawi. |
-| `rawi_agreement_gating.py` | §9.4 — agreement gating, bilstm gate. |
-| `rawi_gating_sweep.py` | §9.4 — gate (bilstm / libtashkeel / AND / OR) × threshold grid. |
 | `results_full_test.txt` | Saved single-model run on the full 817k-line test split. |
 | `results_ensemble.txt` | Saved ensemble run on the full test split. |
 
 ## Results — full test split (817,035 sentences, 49.4M chars)
 
-**The full 12-model table** (accuracy, latency, size) with Pareto plots is the
+**The full model table** (accuracy, latency, size) with Pareto plots is the
 [**benchmark report**](../docs/10-benchmark-report.md). Headlines:
 
 | Pick | Model | DER | latency | size |
@@ -44,10 +40,8 @@ corpus (train/test/val splits).
 
 The `rawi-ensemble` row is the output of the command below, saved in
 `results_rawi_ensemble_fulltest.txt`. `parallel_benchmark.py --models ...`
-scores any other list of models the same way. `generate_plots.py` renders the
-plots into `docs/images/`. The gating strategy and rawi's over-marking property
-(high DER, best DER\*) are covered in
-[`../docs/09-combining-models.md`](../docs/09-combining-models.md).
+scores any other list of models the same way. The gating strategy of
+`rawi-ensemble` is in [`../docs/09-combining-models.md`](../docs/09-combining-models.md).
 
 (External reference: [CATT](https://github.com/abjadai/catt), exported to
 ONNX. Its EO variant scores about 4.1% DER. See `docs/10` §10.5.)
@@ -72,5 +66,3 @@ A quick sample on one core, every model:
 ```bash
 python benchmarks/benchmark.py --limit 15000 --splits test
 ```
-
-`python benchmarks/quantize.py` rebuilds the int8 bilstm model.

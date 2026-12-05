@@ -10,7 +10,7 @@ def strip(text):
     return "".join(c for c in text if c not in MARKS)
 
 
-@pytest.mark.parametrize("model", ["catt", "catt-int8", "catt-ed", "catt-ed-int8"])
+@pytest.mark.parametrize("model", ["catt-int8", "catt-ed-int8"])
 def test_catt_keeps_the_characters_that_are_not_arabic(model):
     out = Diacritizer(model).diacritize("OK? نعم.")
     assert out.startswith("OK? ") and out.endswith(".")
@@ -34,13 +34,13 @@ HOSTILE = [
 ]
 
 
-@pytest.mark.parametrize("model", ["catt", "catt-int8", "catt-ed", "catt-ed-int8"])
+@pytest.mark.parametrize("model", ["catt-int8", "catt-ed-int8"])
 @pytest.mark.parametrize("text", HOSTILE)
 def test_catt_returns_each_character_of_the_input(model, text):
     assert strip(Diacritizer(model).diacritize(text)) == text
 
 
-@pytest.mark.parametrize("model,repeats", [("catt", 100), ("catt-int8", 100), ("catt-ed-int8", 20)])
+@pytest.mark.parametrize("model,repeats", [("catt-int8", 100), ("catt-ed-int8", 20)])
 def test_catt_marks_an_input_longer_than_one_model_call(model, repeats):
     text = "ذهب الولد إلى المدرسة " * repeats
     out = Diacritizer(model).diacritize(text)
@@ -56,13 +56,13 @@ def test_catt_splits_one_word_longer_than_one_model_call():
     assert any(c in MARKS for c in out[-5:])
 
 
-@pytest.mark.parametrize("model", ["catt", "catt-int8", "shakkala", "shakkala-int8"])
+@pytest.mark.parametrize("model", ["catt-int8", "shakkala-int8"])
 def test_known_sentence(model):
     assert Diacritizer(model).diacritize("العلم نور والجهل ظلام") == "الْعِلْمُ نُورٌ وَالْجَهْلُ ظَلَامٌ"
 
 
-@pytest.mark.parametrize("model", ["shakkala", "shakkala-int8"])
-def test_shakkala_returns_the_text_after_315_characters_with_no_marks(model):
+def test_shakkala_returns_the_text_after_315_characters_with_no_marks():
+    model = "shakkala-int8"
     text = "ذهب الولد إلى المدرسة " * 20
     assert len(text) > 315
     out = Diacritizer(model).diacritize(text)

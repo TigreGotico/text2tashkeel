@@ -10,7 +10,7 @@ from text2tashkeel._baselines import _windows
 
 ARABIC_MARKS = {chr(c) for c in range(0x64B, 0x653)} | {"ٰ"}
 WINDOW = 400
-MAX_DIFF = 12             # of 583 characters; the measured counts are 3 (bilstm) and 9 (bilstm-int8)
+MAX_DIFF = 12             # of 583 characters
 SENTENCE = "ذهب الولد إلى المدرسة في الصباح الباكر وقرأ كتابا جميلا عن تاريخ العرب"
 
 
@@ -22,7 +22,7 @@ CLARTTS = Path(__file__).parent.parent / "benchmarks" / "data" / "clartts-test.t
 LONG = " ".join(strip(line) for line in CLARTTS.read_text("utf-8").splitlines()[:12])
 
 
-@pytest.fixture(scope="module", params=["bilstm", "bilstm-int8"])
+@pytest.fixture(scope="module", params=["bilstm"])
 def backend(request):
     return Diacritizer(request.param).backend
 

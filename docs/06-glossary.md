@@ -90,7 +90,7 @@ logits, it selects the highest-scoring diacritic class.
 
 **Class**: one of the diacritic categories a model can predict, where 0
 means no mark. The count depends on the model: 15 for `bilstm`/`libtashkeel`
-(the standard tashkeel marks), and 73/75 for the rawi family (an NFD scheme
+(the standard tashkeel marks), and 75 for the rawi family (an NFD scheme
 that also restores the hamza and the dagger alef).
 
 **ONNX (Open Neural Network Exchange)**: a portable file format for neural

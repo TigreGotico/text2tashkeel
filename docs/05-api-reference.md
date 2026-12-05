@@ -10,23 +10,15 @@ The model names you can pass to `Diacritizer`:
 
 ```python
 >>> available_models()
-['bilstm', 'bilstm-int8', 'rawi', 'rawi-int8', 'rawi-v2', 'rawi-v2-int8',
- 'rawi-v3', 'rawi-v3-int8', 'libtashkeel',
- 'bilstm+rawi', 'bilstm+rawi-int8', 'libtashkeel+rawi',
- 'libtashkeel+rawi-int8', 'bilstm-int8+rawi-int8', 'bilstm+libtashkeel+rawi',
- 'bilstm+libtashkeel+rawi-int8', 'rawi-v2+rawi', 'rawi-v2+rawi-int8',
- 'rawi-v2-int8+rawi-int8',
- 'rawi-v2+rawi-v3', 'rawi-v2-int8+rawi-v3-int8',
- 'rawi-ensemble',
- 'rawi-fasih', 'barq']
+['rawi-ensemble', 'rawi-v2', 'rawi-v2-int8', 'rawi-v3-int8', 'bilstm',
+ 'libtashkeel', 'shakkala-int8', 'catt-int8', 'catt-ed-int8', 'rawi-fasih',
+ 'barq']
 ```
 
-Gated-ensemble names spell out the combination: `gate(+gate)+value`. The
-last model is the value model and decides which mark applies. The rest are
-gates and decide where a mark applies, OR-combined. See
-[Models and benchmarks](08-models-and-benchmarks.md) for what each model is,
-the [full report](10-benchmark-report.md) for accuracy, latency, and size,
-and [Combining models](09-combining-models.md) for the gating method.
+See [Models and benchmarks](08-models-and-benchmarks.md) for what each model
+is, the [full report](10-benchmark-report.md) for accuracy, latency, and
+size, and [Combining models](09-combining-models.md) for the where and which
+split.
 
 `available_models(bundled_only=True)` returns only the models whose weights
 ship in the wheel (the INT8 singles plus the stitched flagship). These run
@@ -48,8 +40,8 @@ corpus, so `Diacritizer(name)` can use it.
 |-----------|-------|
 | `name` | the model name to register (reusing a name overrides it) |
 | `onnx_path` | your exported ONNX |
-| `vocab_path` | matching vocab JSON (`char_to_idx`/`diac_to_idx` for `rawi`/`rawi-v3`/`stitched`, maps JSON for `libtashkeel`, omit for `bilstm`) |
-| `arch` | decode to use: `"rawi"` (single head), `"rawi-v3"`/`"two-head"`, `"stitched"`, `"bilstm"`, `"libtashkeel"` |
+| `vocab_path` | matching vocab JSON (`char_to_idx`/`diac_to_idx` for `rawi`/`two-head`/`stitched`, maps JSON for `libtashkeel`, omit for `bilstm`) |
+| `arch` | decode to use: `"rawi"` (single head), `"two-head"`, `"stitched"`, `"bilstm"`, `"libtashkeel"`, `"catt"`, `"catt-ed"`, `"shakkala"` |
 | `threshold` | presence threshold for two-head models (default 0.5) |
 
 ```python
@@ -85,13 +77,9 @@ flag on them raises `ValueError`:
 
 ```python
 >>> sorted(UNCONSTRAINED)
-['barq', 'bilstm', 'bilstm-int8', 'catt', 'catt-ed', 'catt-ed-int8',
- 'catt-int8', 'libtashkeel', 'rawi-v2+rawi-v3', 'rawi-v2-int8+rawi-v3-int8',
- 'rawi-v3', 'rawi-v3-int8', 'shakkala', 'shakkala-int8']
+['barq', 'bilstm', 'catt-ed-int8', 'catt-int8', 'libtashkeel',
+ 'rawi-v3-int8', 'shakkala-int8']
 ```
-
-An ensemble takes the constraints of its value model, so `bilstm+rawi` has
-the constraint decoder and `rawi-v2+rawi-v3` does not.
 
 A bad `model` name raises `ValueError`. The onnxruntime session builds
 lazily on first use, so constructing a `Diacritizer` is cheap. The cost is
@@ -99,7 +87,7 @@ paid on the first `diacritize` call.
 
 ```python
 Diacritizer("libtashkeel")        # pick a model
-Diacritizer("bilstm-int8")        # the small quantized model
+Diacritizer("rawi-v2-int8")       # the small quantized model
 ```
 
 ### `.diacritize(text: str) -> str`

@@ -21,17 +21,15 @@ def _strip_marks(s):
 
 def test_available_models():
     assert available_models() == [
-        "bilstm", "bilstm-int8", "rawi", "rawi-int8", "rawi-v2", "rawi-v2-int8", "rawi-v3", "rawi-v3-int8",
-        "libtashkeel",
-        "shakkala", "shakkala-int8", "catt", "catt-int8", "catt-ed", "catt-ed-int8",
-        "bilstm+rawi", "bilstm+rawi-int8",
-        "libtashkeel+rawi", "libtashkeel+rawi-int8", "bilstm-int8+rawi-int8",
-        "bilstm+libtashkeel+rawi", "bilstm+libtashkeel+rawi-int8",
-        "rawi-v2+rawi", "rawi-v2+rawi-int8", "rawi-v2-int8+rawi-int8",
-        "rawi-v2+rawi-v3", "rawi-v2-int8+rawi-v3-int8",
-        "rawi-ensemble",
-        "rawi-fasih", "barq",
+        "rawi-ensemble", "rawi-v2", "rawi-v2-int8", "rawi-v3-int8", "bilstm", "libtashkeel",
+        "shakkala-int8", "catt-int8", "catt-ed-int8", "rawi-fasih", "barq",
     ]
+
+
+@pytest.mark.parametrize("model", ["rawi", "bilstm-int8", "rawi-v2-int8+rawi-int8"])
+def test_removed_model_name_raises(model):
+    with pytest.raises(ValueError, match="choose from"):
+        Diacritizer(model)
 
 
 @pytest.mark.parametrize("model", MODELS)
@@ -92,7 +90,7 @@ def test_unknown_model_raises():
 
 # ── bundling / download / bring-your-own ─────────────────────────────────────
 from text2tashkeel import BUNDLED, register_model            # noqa: E402
-from text2tashkeel._hub import _model_path, _MODELS_DIR   # noqa: E402
+from text2tashkeel._hub import _MODELS_DIR   # noqa: E402
 
 
 def test_default_is_bundled():
@@ -106,11 +104,6 @@ def test_bundled_only_subset():
     # every bundled model's files are actually present in the package
     for name in bundled:
         Diacritizer(name).diacritize("نص")        # constructs + runs, no download
-
-
-def test_model_path_unknown_file_errors():
-    with pytest.raises(FileNotFoundError):
-        _model_path("not_a_real_model.onnx")       # not bundled, no HF source
 
 
 def test_register_model_byo():

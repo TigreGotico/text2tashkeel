@@ -7,20 +7,18 @@ the relevant authors below.
 
 ## Original to this project (TigreGotico)
 
-- The rawi models, `rawi` (V1), `rawi-v2`, and the two-head `rawi-v3`, by
+- The rawi models, `rawi-v2` and the two-head `rawi-v3`, by
   TigreGotico: an NFD-based BiLSTM diacritizer that restores the hamza and
   the dagger alef alongside the standard marks, trained on a corpus
   aggregated for this work. Mike Hansen provided training compute for
   V2/V3.
-- The gated-ensemble method and the flagship: using one model to decide
+- The where and which split and the flagship: using one model to decide
   where a mark goes and another to decide which, and the `rawi-ensemble`
   that fuses rawi-v2 (where) and rawi-v3 (which) into a single ONNX graph
   ([§9](09-combining-models.md)).
-- The analysis: the diagnosis of rawi V1's training behavior and its fix
-  ([§9.3](09-combining-models.md#93-why-rawi-v1-over-marks)), and the
-  cross-corpus contamination study against an external transformer
+- The analysis: the cross-corpus contamination study against an external transformer
   baseline
-  ([§10.5](10-benchmark-report.md#105-external-comparison-catt-and-why-cross-corpus-der-is-slippery)).
+  ([§10.4](10-benchmark-report.md#104-external-comparison-catt-and-why-cross-corpus-der-is-slippery)).
 - The toolkit: the unified, dependency-light (numpy plus onnxruntime)
   multi-model API, the INT8 quantizations, the documentation, and the
   benchmark harness.
@@ -36,22 +34,20 @@ the relevant authors below.
   15-class label scheme, the character tokenizer, the trained weights, and
   the DER/WER metric definitions reused in this project's benchmark.
 - What this project did: exported the released PyTorch checkpoint to ONNX
-  (`bilstm.onnx`) and produced an INT8 quantization (`bilstm.int8.onnx`),
-  mirrored under MIT at
+  (`bilstm.onnx`), mirrored under MIT at
   [`TigreGotico/bilstm-diacritizer`](https://huggingface.co/TigreGotico/bilstm-diacritizer).
   This project does not ship the upstream sentence cache, so output may
   differ from the upstream demo.
 
-### `rawi`
+### `rawi-v2` and `rawi-v3-int8`
 
 - Author: TigreGotico
-- Source: [`TigreGotico/rawi`](https://huggingface.co/TigreGotico/rawi)
+- Source: [`TigreGotico/rawi-v2`](https://huggingface.co/TigreGotico/rawi-v2)
   (model card and training notebook)
 - Acknowledgement: TigreGotico built the corpus, the model, and the
   training notebook. Mike Hansen ran the V2/V3 training on his GPUs.
-  `rawi` (V1) is an earlier research checkpoint.
-- What is original: a BiLSTM with an NFD-based diacritic scheme (73
-  classes in V1, 75 in V2, notably restoring hamzas and other marks), the
+- What is original: a BiLSTM with an NFD-based diacritic scheme (75
+  classes, notably restoring hamzas and other marks), the
   trained weights, and the vocabulary.
 - What this project did: exported the checkpoints to ONNX and reproduced
   the notebook's exact NFD normalization and letter-only decode in pure
@@ -72,7 +68,7 @@ the relevant authors below.
   and ported the pure-prediction path (no hints, no taskeen, no sentence
   segmentation) from the Rust `crates/core/src/lib.rs` to Python.
 
-### `catt`
+### `catt-int8` and `catt-ed-int8`
 
 - Author: Abjad AI
 - Source: [`abjadai/catt`](https://github.com/abjadai/catt)
@@ -85,7 +81,7 @@ the relevant authors below.
   and copied the tokenizer into `text2tashkeel/_vendor/catt`. Its file
   `utils.py` carries a BSD notice from the Arabeyes project.
 
-### `shakkala`
+### `shakkala-int8`
 
 - Author: Ahmad Barqawi
 - Source: [`Barqawiz/Shakkala`](https://github.com/Barqawiz/Shakkala)
@@ -138,8 +134,8 @@ meet the GPL-3.0 terms.
 
 If you use this project in research or a product, credit the model authors
 above: TigreGotico for the rawi family, Zain Mahmood for `bilstm`,
-Musharraf Omer for `libtashkeel`, Abjad AI for `catt`, Ahmad Barqawi for
-`shakkala`, Riad Assoum for `rawi-fasih`, and
+Musharraf Omer for `libtashkeel`, Abjad AI for `catt-int8` and `catt-ed-int8`, Ahmad Barqawi for
+`shakkala-int8`, Riad Assoum for `rawi-fasih`, and
 PlanetBlindTech for `barq`.
 
 ---

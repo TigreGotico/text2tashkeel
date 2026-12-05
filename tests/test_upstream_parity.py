@@ -21,16 +21,3 @@ def test_libtashkeel_matches_readme_example():
     expected = "بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيم"
     assert _nfc(got) == _nfc(expected)
 
-
-def test_rawi_matches_readme_sample():
-    # From TigreGotico/rawi model card, "Sample 1" predicted output.
-    d = Diacritizer("rawi", allow_restoration=True)
-    undiacritized = (
-        "رواه البخارى فى الصحيح عن ادم بن ابى اياس واخرجه مسلم "
-        "من وجهين اخرين عن شعبة ."
-    )
-    expected = (
-        "رَوَاَهُ أَلْبُخَأْرِىُّ فِىِ أَلْصَّحِيْحِ عَنْ آدَمَ بْنِ أَبِىِّ "
-        "إِيَأْسٍ وَأَخْرَجَهُ مُسْلِمٌ مِنْ وَجْهَيْنِ آخَرِيْنِ عَنْ شُعْبَةَ ."
-    )
-    assert _nfc(d.diacritize(undiacritized)) == _nfc(expected)
