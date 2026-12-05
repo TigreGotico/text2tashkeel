@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.0a1](https://github.com/TigreGotico/text2tashkeel/tree/2.0.0a1) (2026-12-05)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/1.5.4a2...2.0.0a1)
+
+**Breaking changes:**
+
+- refactor!: a registry of the models that carry a distinct trade-off [\#68](https://github.com/TigreGotico/text2tashkeel/pull/68) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.5.4a2](https://github.com/TigreGotico/text2tashkeel/tree/1.5.4a2) (2026-12-05)
 
 [Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/1.5.4a1...1.5.4a2)
