@@ -166,3 +166,16 @@ def test_the_names_are_exported():
         assert name in text2tashkeel.__all__
     assert issubclass(ModelLoadError, Text2TashkeelError)
     assert not issubclass(ModelLoadError, ValueError)
+
+
+@pytest.mark.parametrize("err", [
+    ModelDownloadError("rawi-v2", "rawi_v2.onnx", OSError("down")),
+    ModelLoadError("rawi-v2", ValueError("bad graph")),
+])
+def test_errors_survive_pickle_and_copy(err):
+    import copy
+    import pickle
+    for clone in (pickle.loads(pickle.dumps(err)), copy.copy(err)):
+        assert type(clone) is type(err)
+        assert str(clone) == str(err)
+        assert clone.model_id == err.model_id
