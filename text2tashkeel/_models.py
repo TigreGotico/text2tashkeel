@@ -21,7 +21,6 @@ from __future__ import annotations
 import copy
 import json
 import os
-import re
 import unicodedata
 from functools import lru_cache
 from pathlib import Path
@@ -632,28 +631,64 @@ class _CattBackend:
     """Abjad AI's encoder-only CATT (Apache-2.0), with the transformer encoder and its
     non-autoregressive classifier head stitched into one ONNX. Buckwalter-tokenized;
     emits one of 18 tashkeel tags per character. The tokenizer is vendored
-    (``text2tashkeel._vendor.catt``). See TigreGotico/catt-diacritizer."""
+    (``text2tashkeel._vendor.catt``). See TigreGotico/catt-diacritizer.
 
-    # one or more Arabic words (with internal whitespace) — non-Arabic spans
-    # (Latin, digits, punctuation) are left untouched.
-    _AR = r"؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿"
-    _RUN = re.compile(rf"[{_AR}]+(?:\s+[{_AR}]+)*")
+    The tokenizer drops each character it does not know, so the model sees only
+    the words (runs of letters it knows) joined by single spaces, and the marks
+    go back into the input text at the letter positions."""
+
+    # The position table of the model has 1024 rows.
+    _CHUNK = 500
+    _MODEL_CHAR = {"ٱ": "ا"}
 
     def __init__(self, onnx_path: Path, providers=None) -> None:
         from text2tashkeel._vendor.catt import TashkeelTokenizer
+        from text2tashkeel._vendor.catt.bw2ar import uni2buck
         self.tok = TashkeelTokenizer()
+        self.known = {c for c, bw in uni2buck.items()
+                      if "\u0621" <= c <= "\u064a" and bw in self.tok.letters_map} | set(self._MODEL_CHAR)
         self.pad = self.tok.letters_map["<PAD>"]
         self.space = self.tok.letters_map[" "]
         self.nt = self.tok.tashkeel_map[self.tok.no_tashkeel_tag]
+        self._open(onnx_path, providers)
+
+    def _open(self, onnx_path, providers):
         self.sess = _session(onnx_path, providers)
 
     def diacritize(self, text: str) -> str:
-        return self._RUN.sub(lambda m: self._diac_run(m.group(0)), text)
+        s = _strip(text)
+        words, start = [], None                       # (start, end) of each run of known letters
+        for i, c in enumerate(s + " "):
+            if c in self.known:
+                start = i if start is None else start
+            elif start is not None:
+                words.append((start, i))
+                start = None
+        marks = {}                                    # position in s -> marks after that letter
+        chunk, size = [], 0
+        for a, b in [(k, min(k + self._CHUNK, b)) for a, b in words for k in range(a, b, self._CHUNK)]:
+            if chunk and size + 1 + b - a > self._CHUNK:
+                self._mark(s, chunk, marks)
+                chunk, size = [], 0
+            chunk.append((a, b))
+            size += b - a + (1 if size else 0)
+        if chunk:
+            self._mark(s, chunk, marks)
+        return unicodedata.normalize("NFC", "".join(c + marks.get(i, "") for i, c in enumerate(s)))
 
-    def _diac_run(self, s: str) -> str:
-        s = _strip(s)
-        if not s.strip():
-            return s
+    def _mark(self, s, chunk, marks):
+        positions = [i for a, b in chunk for i in [None, *range(a, b)]][1:]   # None is a space
+        model_in = "".join(" " if i is None else self._MODEL_CHAR.get(s[i], s[i]) for i in positions)
+        out = iter(self._run(model_in))
+        k = -1
+        for c in out:
+            if "\u064b" <= c <= "\u0652":
+                if positions[k] is not None:
+                    marks[positions[k]] = marks.get(positions[k], "") + c
+            else:
+                k += 1
+
+    def _run(self, s: str) -> str:
         input_ids, _ = self.tok.encode(s, test_match=False)
         core = input_ids[1:-1]                                         # drop <BOS>/<EOS> before the model
         src = core[None, :].astype(np.int64)                          # (1, T)
@@ -667,36 +702,31 @@ class _CattBackend:
 
 
 # ── CATT encoder-decoder (autoregressive, out of tier) ───────────────────────
-class _CattEDBackend:
+class _CattEDBackend(_CattBackend):
     """CATT's encoder-*decoder* variant — autoregressive (the decoder is run once per
     output position, feeding back its own tags with a causal mask), so it ships as two
     ONNX (encoder + decoder), not a stitched single graph, and is far slower than the
     encoder-only `catt`. Provided for completeness. See TigreGotico/catt-diacritizer."""
 
-    _RUN = _CattBackend._RUN
+    # The decode time grows with the square of the length.
+    _CHUNK = 150
 
     def __init__(self, encoder_path: Path, decoder_path: Path, providers=None) -> None:
-        from text2tashkeel._vendor.catt import TashkeelTokenizer
-        self.tok = TashkeelTokenizer()
-        self.src_pad = self.tok.letters_map["<PAD>"]
+        self.decoder_path = decoder_path
+        super().__init__(encoder_path, providers)
+        self.src_pad = self.pad
         self.trg_pad = self.tok.tashkeel_map["<PAD>"]
         self.bos = self.tok.tashkeel_map["<BOS>"]
-        self.space = self.tok.letters_map[" "]
-        self.nt = self.tok.tashkeel_map[self.tok.no_tashkeel_tag]
-        self.enc = _session(encoder_path, providers)
-        self.dec = _session(decoder_path, providers)
+
+    def _open(self, onnx_path, providers):
+        self.enc = _session(onnx_path, providers)
+        self.dec = _session(self.decoder_path, providers)
 
     @staticmethod
     def _pad_mask(q, k, qp, kp):
         return (q != qp)[:, None, :, None] & (k != kp)[:, None, None, :]
 
-    def diacritize(self, text: str) -> str:
-        return self._RUN.sub(lambda m: self._diac_run(m.group(0)), text)
-
-    def _diac_run(self, s: str) -> str:
-        s = _strip(s)
-        if not s.strip():
-            return s
+    def _run(self, s: str) -> str:
         input_ids, _ = self.tok.encode(s, test_match=False)
         src = input_ids[None, :].astype(np.int64)
         enc_src = self.enc.run(None, {"src": src,
@@ -856,7 +886,8 @@ def register_model(name: str, onnx_path, vocab_path=None, *, arch: str = "rawi",
             Not needed for ``bilstm`` (its vocab is inlined).
         arch: which decode to use — ``"rawi"`` (single head), ``"rawi-v3"`` /
             ``"two-head"``, ``"stitched"``, ``"bilstm"``, ``"libtashkeel"``,
-            ``"catt"`` (Buckwalter transformer; ``vocab_path`` ignored), or
+            ``"catt"`` (Buckwalter transformer; ``vocab_path`` ignored),
+            ``"catt-ed"`` (``onnx_path`` = the encoder, ``vocab_path`` = the decoder), or
             ``"shakkala"`` (``vocab_path`` = a directory holding
             ``input_vocab_to_int.json`` + ``output_int_to_vocab.json``).
         threshold: presence threshold for two-head models.
