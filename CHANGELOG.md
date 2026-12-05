@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.1a1](https://github.com/TigreGotico/text2tashkeel/tree/1.5.1a1) (2026-12-05)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/1.5.0a1...1.5.1a1)
+
+**Merged pull requests:**
+
+- fix: rawi models keep each character of the input [\#54](https://github.com/TigreGotico/text2tashkeel/pull/54) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.5.0a1](https://github.com/TigreGotico/text2tashkeel/tree/1.5.0a1) (2026-12-05)
 
 [Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/1.4.0a1...1.5.0a1)
