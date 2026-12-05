@@ -54,19 +54,20 @@ def test_existing_marks_are_not_overwritten(model):
 # ─── but restoration is the job, not a bug ──────────────────────────────
 
 @pytest.mark.parametrize("model", MODELS)
-def test_a_hamza_is_still_restored_on_a_silent_letter(model):
-    """A bare alif typed where أ was meant is a real misspelling these models fix.
+def test_restoration_adds_a_hamza_on_a_silent_letter(model):
+    """A bare alif typed where أ was meant is a real misspelling these models fix
+    when the caller asks for restoration.
 
     The rule is asymmetric on purpose: dropping a mark the writing carries is
     always wrong; adding one to a letter that carries none is the task.
     """
-    assert Diacritizer(model).diacritize("امير").startswith("أ")
+    assert Diacritizer(model, allow_restoration=True).diacritize("امير").startswith("أ")
 
 
 @pytest.mark.parametrize("model", MODELS)
-def test_restoration_can_be_turned_off(model):
-    d = Diacritizer(model, allow_restoration=False)
-    assert not d.diacritize("امير").startswith("أ")
+def test_restoration_is_off_by_default(model):
+    assert not Diacritizer(model).diacritize("امير").startswith("أ")
+    assert not Diacritizer(model, allow_restoration=False).diacritize("امير").startswith("أ")
 
 
 # ─── the class algebra ──────────────────────────────────────────────────

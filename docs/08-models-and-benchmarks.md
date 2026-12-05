@@ -12,19 +12,19 @@ importantly, why those scores need care when you read them.
 Nine base models come from three independent projects, plus their INT8
 quantizations:
 
-| Name | Size | Architecture | Origin |
-|------|------|--------------|--------|
-| `rawi-v2` | ~9.7 MB | BiLSTM, 75-class (NFD), calibrated single model | [TigreGotico/rawi](https://huggingface.co/TigreGotico/rawi) |
-| `rawi-v2-int8` | ~2.5 MB | same, INT8 (lossless), lean single model | quantized here |
-| `rawi-v3` | ~9.8 MB | two-head: presence (where) plus value (which) | [TigreGotico/rawi-v3](https://huggingface.co/TigreGotico/rawi-v3) |
-| `rawi-v3-int8` | ~2.5 MB | same, INT8 (lossless) | quantized here |
-| `bilstm` | ~18 MB | BiLSTM + Bahdanau attention | [Z-Mahmood](https://github.com/Z-Mahmood/arabic-diacritizer-public-release) |
-| `bilstm-int8` | ~4.5 MB | same, INT8-quantized | quantized here |
-| `rawi` | ~9.8 MB | BiLSTM V1, 73-class (over-marks) | [TigreGotico/rawi](https://huggingface.co/TigreGotico/rawi) |
-| `rawi-int8` | ~2.5 MB | same, INT8 (lossless) | quantized here |
-| `libtashkeel` | ~4.8 MB | char+hint encoder, length-masked | [mush42/libtashkeel](https://github.com/mush42/libtashkeel) |
-| `rawi-fasih` | ~9.8 MB | rawi-v3 fine-tuned on modern text, class output | [riadassoum/Fasih](https://github.com/riadassoum/Fasih) (GPL-3.0, downloads on first use) |
-| `barq` | ~5.5 MB model, ~0.7 MB library | statistical and morphological decoder with a quantized neural model, native code | [PlanetBlindTech/barq](https://github.com/PlanetBlindTech/barq) (GPL-3.0, downloads on first use) |
+| Name | Size | Architecture | Origin | Constraint decoder |
+|------|------|--------------|--------|------|
+| `rawi-v2` | ~9.7 MB | BiLSTM, 75-class (NFD), calibrated single model | [TigreGotico/rawi](https://huggingface.co/TigreGotico/rawi) | yes |
+| `rawi-v2-int8` | ~2.5 MB | same, INT8 (lossless), lean single model | quantized here | yes |
+| `rawi-v3` | ~9.8 MB | two-head: presence (where) plus value (which) | [TigreGotico/rawi-v3](https://huggingface.co/TigreGotico/rawi-v3) | no |
+| `rawi-v3-int8` | ~2.5 MB | same, INT8 (lossless) | quantized here | no |
+| `bilstm` | ~18 MB | BiLSTM + Bahdanau attention | [Z-Mahmood](https://github.com/Z-Mahmood/arabic-diacritizer-public-release) | no |
+| `bilstm-int8` | ~4.5 MB | same, INT8-quantized | quantized here | no |
+| `rawi` | ~9.8 MB | BiLSTM V1, 73-class (over-marks) | [TigreGotico/rawi](https://huggingface.co/TigreGotico/rawi) | yes |
+| `rawi-int8` | ~2.5 MB | same, INT8 (lossless) | quantized here | yes |
+| `libtashkeel` | ~4.8 MB | char+hint encoder, length-masked | [mush42/libtashkeel](https://github.com/mush42/libtashkeel) | no |
+| `rawi-fasih` | ~9.8 MB | rawi-v3 fine-tuned on modern text, class output | [riadassoum/Fasih](https://github.com/riadassoum/Fasih) (GPL-3.0, downloads on first use) | yes |
+| `barq` | ~5.5 MB model, ~0.7 MB library | statistical and morphological decoder with a quantized neural model, native code | [PlanetBlindTech/barq](https://github.com/PlanetBlindTech/barq) (GPL-3.0, downloads on first use) | no |
 
 Gated ensembles are also available, named `gate(+gate)+value` (the last
 model is the value model and decides which mark, the rest are gates and
@@ -32,6 +32,12 @@ decide where), including the flagship default `rawi-ensemble` (rawi-v2
 gates, rawi-v3 values, stitched into one ONNX). See
 [§9](09-combining-models.md) for how gating works and the
 [full report (§10)](10-benchmark-report.md) for everything scored.
+
+A model with a constraint decoder keeps each letter of the input by default.
+A model with no constraint decoder is in `text2tashkeel.UNCONSTRAINED` and
+can change a letter, for example `آ` to `أ`. An ensemble takes the
+constraint decoder of its value model. See the
+[API reference](05-api-reference.md#text2tashkeeldiacritizer) for the flags.
 
 The single models are not one model trained several times. They come from
 three independent projects with different tokenizers, label schemes,
