@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.5.2a1](https://github.com/TigreGotico/text2tashkeel/tree/1.5.2a1) (2026-12-05)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/1.5.1a1...1.5.2a1)
+
+**Merged pull requests:**
+
+- fix: the default call keeps the letters of the input [\#57](https://github.com/TigreGotico/text2tashkeel/pull/57) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+- fix: pausal form of ta marbuta with tanwin fath and of a prefixed pronoun [\#55](https://github.com/TigreGotico/text2tashkeel/pull/55) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.5.1a1](https://github.com/TigreGotico/text2tashkeel/tree/1.5.1a1) (2026-12-05)
 
 [Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/1.5.0a1...1.5.1a1)
