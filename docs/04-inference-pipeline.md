@@ -81,7 +81,7 @@ safe pattern.
 
 The three models in the wheel are INT8: `rawi-ensemble`, `rawi-v2-int8` and `rawi-v3-int8`. INT8 keeps the weights as 8-bit integers, not 32-bit floats. The files are about 4 times smaller. Dynamic quantization makes them.
 
-The registry keeps the INT8 form of a model only when its strict DER is within 0.05 points of the fp32 form. The rawi networks have no attention and meet this rule. The attention layers of `bilstm` lose accuracy under INT8, so the registry has only the fp32 `bilstm`.
+For the rawi models, the registry keeps an INT8 form only when its strict DER is within 0.05 points of the fp32 form. The rawi networks have no attention and meet this rule. `shakkala-int8`, `catt-int8`, `catt-ed-int8` and `rawi-v3-int8` have no fp32 form in the registry, so this rule does not apply to them. The attention layers of `bilstm` lose accuracy under INT8, so the registry has only the fp32 `bilstm`.
 
 ```python
 from text2tashkeel import Diacritizer

@@ -127,9 +127,10 @@ The set is `ours-test-sample`, which is in the rawi training corpus. Compare
 rows with the same "Set" value only. [§8.3](08-models-and-benchmarks.md#83-scores) gives the sources.
 
 The two heads of rawi-v3 combine as `sigmoid(presence) > 0.5 ?
-value.argmax : no-mark`. Its sukun-free DER is the lowest of the three rows,
-but its strict DER is the highest: the presence head is a weaker gate than
-the rawi-v2 network. `rawi-ensemble` uses the rawi-v2 network as the gate
+value.argmax : no-mark`. On the first 1,000 sentences, the `rawi-v2` row of
+[§8.3](08-models-and-benchmarks.md#83-scores) uses the same set. There,
+`rawi-v3-int8` has a lower sukun-free DER than `rawi-v2`, but a higher strict
+DER: the presence head is a weaker gate than the rawi-v2 network. `rawi-ensemble` uses the rawi-v2 network as the gate
 and the rawi-v3 value head for the mark. [§8.2](08-models-and-benchmarks.md#82-the-default-rawi-ensemble)
 shows the graph.
 
@@ -141,7 +142,8 @@ diacritizer runs before the speech synthesizer:
 
 - 2.5 MB INT8: one BiLSTM forward pass for each sentence.
 - INT8 with no measurable loss: the rawi networks have no attention, and
-  their INT8 form stays within 0.05 points of strict DER of the fp32 form.
+  the INT8 form of a rawi model stays within 0.05 points of strict DER of
+  its fp32 form. The other INT8 models have no fp32 form in the registry.
   The attention layers of `bilstm` lose accuracy under INT8
   ([§4.4](04-inference-pipeline.md#int8)).
 - onnxruntime only, no torch, in the wheel: it works offline.
