@@ -42,7 +42,8 @@ import onnxruntime as ort
 from onnx import TensorProto, compose, helper, numpy_helper
 
 from text2tashkeel import Diacritizer
-from text2tashkeel._models import _BILSTM_C2I, _BILSTM_UNK, _MODELS_DIR, _strip
+from text2tashkeel._baselines import _BILSTM_C2I, _BILSTM_UNK, _strip
+from text2tashkeel._hub import _MODELS_DIR
 
 
 def build(out_path: str) -> None:

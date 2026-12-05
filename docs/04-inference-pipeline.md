@@ -7,7 +7,7 @@ the tensor shapes, and explains two practical points: batching and INT8.
 
 `Diacritizer.diacritize(text)` normalizes the text, runs the model, and
 re-applies the predicted marks. For a single rawi model (`_RawiBackend` in
-`text2tashkeel/_models.py`):
+`text2tashkeel/_rawi.py`):
 
 ```python
 bare = "".join(c for c in nfd_drop_symbols(text)      # ① NFD, drop symbols + marks

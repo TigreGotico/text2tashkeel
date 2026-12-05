@@ -14,7 +14,7 @@ import time
 os.environ.setdefault("TT_ORT_THREADS", "1")
 
 from text2tashkeel import Diacritizer            # noqa: E402
-from text2tashkeel._models import _EnsembleBackend  # noqa: E402
+from text2tashkeel._ensemble import _EnsembleBackend  # noqa: E402
 
 SENTS = [
     "بسم الله الرحمن الرحيم",

@@ -84,6 +84,8 @@ class BarqBackend:
     leaves the letters as written.
     """
 
+    constrained = False
+
     def __init__(self) -> None:
         lib_path = os.environ.get("TEXT2TASHKEEL_BARQ_LIB")
         if not lib_path:

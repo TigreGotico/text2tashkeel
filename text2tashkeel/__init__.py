@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from ._models import (
+from ._registry import (
     DEFAULT_MODEL, BUNDLED, EXTERNAL, UNCONSTRAINED, available_models, build_backend, register_model,
 )
 from .waqf import pausal

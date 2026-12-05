@@ -1,8 +1,8 @@
 # 5. API reference
 
 The public surface is intentionally small: one class, two functions, and a
-CLI. Everything under `text2tashkeel._models` (leading underscore) is
-private and may change.
+CLI. Every module with a leading underscore (`text2tashkeel._registry` and
+the others) is private and may change.
 
 ## `text2tashkeel.available_models() -> list[str]`
 
@@ -169,15 +169,15 @@ through unchanged.
 
 ## Internals (private, for the curious)
 
-In `text2tashkeel._models`:
+In the private modules of `text2tashkeel`:
 
 | Name | What it is |
 |------|------------|
-| `_strip(text)` | NFC-normalize and remove the tashkeel marks |
-| `_BILSTM_C2I` | bilstm's 54-symbol vocabulary (must match the trained tokenizer) |
-| `_BILSTM_ID2LABEL` | bilstm's class index (0 to 14) → diacritic string |
-| `_BilstmBackend` / `_RawiBackend` / `_LibtashkeelBackend` | the per-model encode/decode logic |
-| `build_backend(name)` | construct (and cache) a backend by name |
+| `_baselines._strip(text)` | NFC-normalize and remove the tashkeel marks |
+| `_baselines._BILSTM_C2I` | bilstm's 54-symbol vocabulary (must match the trained tokenizer) |
+| `_baselines._BILSTM_ID2LABEL` | bilstm's class index (0 to 14) → diacritic string |
+| `_baselines._BilstmBackend` / `_rawi._RawiBackend` / `_baselines._LibtashkeelBackend` | the per-model encode/decode logic |
+| `_registry.build_backend(name)` | construct (and cache) a backend by name |
 
 `tests/test_vocab.py` covers these vocabulary tables, because a mismatch
 would silently corrupt every prediction. `tests/test_upstream_parity.py`

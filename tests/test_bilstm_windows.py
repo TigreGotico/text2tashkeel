@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from text2tashkeel import Diacritizer
-from text2tashkeel._models import _windows
+from text2tashkeel._baselines import _windows
 
 ARABIC_MARKS = {chr(c) for c in range(0x64B, 0x653)} | {"ٰ"}
 WINDOW = 400

@@ -20,7 +20,7 @@ import unicodedata
 import numpy as np
 
 from text2tashkeel import Diacritizer
-from text2tashkeel._models import _strip as nfc_strip
+from text2tashkeel._baselines import _strip as nfc_strip
 
 _DIAC = {chr(c) for c in range(0x64B, 0x653)}
 _STRIP = _DIAC | {"ٰ"}

@@ -11,7 +11,7 @@ Run:  python examples/05_batch_safely.py
 import numpy as np
 
 from text2tashkeel import Diacritizer
-from text2tashkeel._models import _BILSTM_C2I as C2I, _BILSTM_UNK as UNK, _strip
+from text2tashkeel._baselines import _BILSTM_C2I as C2I, _BILSTM_UNK as UNK, _strip
 
 d = Diacritizer("bilstm")
 

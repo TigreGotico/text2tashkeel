@@ -24,7 +24,7 @@ import argparse
 import time
 import unicodedata
 from text2tashkeel import EXTERNAL, Diacritizer, available_models
-from text2tashkeel._models import _STRIP
+from text2tashkeel._baselines import _STRIP
 
 # ── Metrics (vendored from diacritize.evaluate, MIT, Z-Mahmood) ─────────────
 _DIAC = {chr(c) for c in range(0x64B, 0x653)}

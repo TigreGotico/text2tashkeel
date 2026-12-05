@@ -146,19 +146,19 @@ def test_der_on_aligned_sentences_leaves_out_broken_sentences():
 
 @pytest.mark.skipif(not hasattr(os, "sched_getaffinity"), reason="CPU affinity is a Linux call")
 def test_run_builds_the_model_with_one_onnxruntime_thread_on_one_cpu_and_restores_both(tmp_path, monkeypatch):
-    from text2tashkeel import _models
+    from text2tashkeel import _hub
 
     monkeypatch.setenv("TT_ORT_THREADS", "7")
     gold = tmp_path / "set.txt"
     gold.write_text("كَتَبَ\n", "utf-8")
     seen = []
-    real = _models._session
+    real = _hub._session
 
     def session(path, providers):
         seen.append((os.environ["TT_ORT_THREADS"], len(os.sched_getaffinity(0))))
         return real(path, providers)
 
-    monkeypatch.setattr(_models, "_session", session)
+    monkeypatch.setattr(_hub, "_session", session)
     cpus = os.sched_getaffinity(0)
     for _ in range(2):   # the second run must build the model again and name its files again
         result = suite.run("tiny", str(gold), "rawi-v2-int8+rawi-int8")
