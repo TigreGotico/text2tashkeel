@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.0.0a1](https://github.com/TigreGotico/text2tashkeel/tree/3.0.0a1) (2026-12-05)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/2.0.0a3...3.0.0a1)
+
+**Breaking changes:**
+
+- feat!: typed load errors and is\_cached [\#76](https://github.com/TigreGotico/text2tashkeel/pull/76) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [2.0.0a3](https://github.com/TigreGotico/text2tashkeel/tree/2.0.0a3) (2026-12-05)
 
 [Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/2.0.0a2...2.0.0a3)
