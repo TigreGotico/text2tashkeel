@@ -151,21 +151,31 @@ def _windows(s: str, size: int):
 
 
 class _BilstmBackend:
-    # The attention memory of the model grows with the square of the input length.
+    # The attention memory of the model grows with the square of the input length,
+    # so a longer input runs in cores, each with context on both sides.
     _WINDOW = 400
+    _CORE, _CONTEXT = 300, 100
 
     def __init__(self, onnx_path: Path, providers=None) -> None:
         self.sess = _session(onnx_path, providers)
+
+    def _run(self, s: str):
+        ids = np.array([[_BILSTM_C2I.get(c, _BILSTM_UNK) for c in s]], dtype=np.int64)
+        return self.sess.run(["logits"], {"input_ids": ids})[0][0].argmax(-1)
 
     def _predict(self, text: str):
         """Return (stripped_text, predicted_class_per_char)."""
         s = _strip(text)
         if not s:
             return s, None
+        if len(s) <= self._WINDOW:
+            return s, self._run(s)
         preds = []
-        for a, b in _windows(s, self._WINDOW):
-            ids = np.array([[_BILSTM_C2I.get(c, _BILSTM_UNK) for c in s[a:b]]], dtype=np.int64)
-            preds.append(self.sess.run(["logits"], {"input_ids": ids})[0][0].argmax(-1))
+        for a, b in _windows(s, self._CORE):
+            lo, hi = a - self._CONTEXT, b + self._CONTEXT
+            ca = 0 if lo <= 0 else next((i + 1 for i in range(lo, a) if s[i].isspace()), a)
+            cb = len(s) if hi >= len(s) else next((i + 1 for i in range(hi - 1, b - 1, -1) if s[i].isspace()), b)
+            preds.append(self._run(s[ca:cb])[a - ca:b - ca])
         return s, np.concatenate(preds)
 
     def mark_mask(self, text: str) -> np.ndarray:

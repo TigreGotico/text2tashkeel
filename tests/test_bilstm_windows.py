@@ -1,5 +1,7 @@
 """bilstm runs a long input in windows cut after white space."""
+import re
 import unicodedata
+from pathlib import Path
 
 import pytest
 
@@ -7,6 +9,7 @@ from text2tashkeel import Diacritizer
 
 ARABIC_MARKS = {chr(c) for c in range(0x64B, 0x653)} | {"ٰ"}
 WINDOW = 400
+MAX_DIFF = 12             # of 583 characters; the measured counts are 3 (bilstm) and 9 (bilstm-int8)
 SENTENCE = "ذهب الولد إلى المدرسة في الصباح الباكر وقرأ كتابا جميلا عن تاريخ العرب"
 
 
@@ -14,19 +17,36 @@ def strip(text):
     return "".join(c for c in unicodedata.normalize("NFC", text) if c not in ARABIC_MARKS)
 
 
+CLARTTS = Path(__file__).parent.parent / "benchmarks" / "data" / "clartts-test.txt"
+LONG = " ".join(strip(line) for line in CLARTTS.read_text("utf-8").splitlines()[:12])
+
+
 @pytest.fixture(scope="module", params=["bilstm", "bilstm-int8"])
 def backend(request):
     return Diacritizer(request.param).backend
 
 
-def test_second_window_matches_its_text_alone(backend):
-    first = (SENTENCE + " ") * 5                 # 355 characters
-    second = "كتب" * 20 + " " + (SENTENCE + "\n") * 4
-    assert len(first) <= WINDOW < len(first) + 60 and len(second) <= WINDOW
-    out = backend.diacritize(first + second)
-    head = backend.diacritize(first)
-    assert out.startswith(head)
-    assert out[len(head):] == backend.diacritize(second)
+def test_core_ignores_text_beyond_its_context(backend):
+    # Two starts with the same white space give the same cores, and a core that
+    # starts one context after the start never sees it.
+    first = "قرأ الطالب الدرس " * 6
+    other = re.sub(r"\S", "ب", first)
+    _, a = backend._predict(first + LONG)
+    _, b = backend._predict(other + LONG)
+    keep = len(first) + backend._CORE + backend._CONTEXT
+    assert (a[keep:] == b[keep:]).all()
+
+
+def test_long_sentence_close_to_one_run(backend):
+    text = LONG
+    _, windowed = backend._predict(text)
+    backend._WINDOW = 10**6
+    try:
+        _, whole = backend._predict(text)
+    finally:
+        del backend._WINDOW
+    assert len(text) > WINDOW
+    assert (windowed != whole).sum() <= MAX_DIFF
 
 
 def test_word_longer_than_window_keeps_each_character(backend):
