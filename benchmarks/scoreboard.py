@@ -1,8 +1,8 @@
 """Read the committed result files and draw the docs figures.
 
-    python benchmarks/scoreboard.py          # writes docs/images/scoreboard_*.png
+    python benchmarks/scoreboard.py          # writes docs/images/scoreboard_*.png and cold_start.png
 
-`results/*.json` are `suite.py run` files. `results/registry-ours-test-sample.tsv`
+`results/<set>__<model>__*.json` are `suite.py run` files. `results/cold_start.json` is the `cold_start.py` file. `results/registry-ours-test-sample.tsv`
 holds the registry measurement on the first 1,000 sentences of `ours-test-sample`.
 """
 from __future__ import annotations
@@ -22,7 +22,7 @@ MODELS = ["rawi-ensemble", "rawi-v2-int8", "rawi-fasih", "barq", "bilstm", "libt
 def runs() -> dict:
     """(set, model) -> the JSON record of one suite run."""
     out = {}
-    for path in RESULTS.glob("*.json"):
+    for path in RESULTS.glob("*__*.json"):
         record = json.loads(path.read_text(encoding="utf-8"))
         out[record["set"]["name"], record["model"]["name"]] = record
     return out
@@ -54,10 +54,17 @@ def model_rows() -> dict:
     return rows
 
 
+def cold_start() -> dict:
+    """The `cold_start.py` result file."""
+    return json.loads((RESULTS / "cold_start.json").read_text(encoding="utf-8"))
+
+
 # Okabe-Ito: distinct for colour-blind readers, no rainbow.
 COLOURS = ["#0072B2", "#56B4E9", "#009E73", "#E69F00", "#CC79A7", "#999999"]
 
 LABEL_OFFSET = {"rawi-fasih": (5, -12), "catt-ed-int8": (-20, 10), "catt-int8": (-50, -14)}
+COLD_LABEL_OFFSET = {"rawi-v3-int8": (5, -12), "rawi-fasih": (5, 6), "rawi-v2": (5, -12),
+                     "libtashkeel": (-20, 8), "barq": (5, -10)}
 
 
 def plot() -> None:
@@ -102,5 +109,33 @@ def plot() -> None:
     fig.savefig(IMAGES / "scoreboard_size.png", dpi=120)
 
 
+def plot_cold_start() -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    data = cold_start()
+    fig, ax = plt.subplots(figsize=(8, 5))
+    for row in data["models"]:
+        mb, seconds = row["bytes"] / 1e6, row["first_call_s_median"]
+        bundled = row["bundled"]
+        ax.scatter(mb, seconds, color=COLOURS[0] if bundled else COLOURS[3], marker="o" if bundled else "s")
+        ax.annotate(row["model"], (mb, seconds), xytext=COLD_LABEL_OFFSET.get(row["model"], (5, 3)),
+                    textcoords="offset points")
+    ax.set_xscale("log")
+    ax.set_xticks([2, 3, 5, 10, 20, 30], ["2", "3", "5", "10", "20", "30"])
+    ax.minorticks_off()
+    ax.set_xlabel("Model files (MB, log scale)")
+    ax.set_ylabel("First call (s): build and first sentence")
+    ax.set_title(f"First call in a fresh process, median of {data['runs_per_model']} runs")
+    ax.text(0.01, -0.16, f"{data['machine']['cpu']}, {data['machine']['cores']} threads; "
+            "circles: in the wheel; squares: other files", transform=ax.transAxes, fontsize=8, color="#555555")
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.grid(alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(IMAGES / "cold_start.png", dpi=120)
+
+
 if __name__ == "__main__":
     plot()
+    plot_cold_start()
