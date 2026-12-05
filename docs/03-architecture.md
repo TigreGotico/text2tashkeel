@@ -49,7 +49,7 @@ drops Unicode symbol characters (category `So`, for example emoji), then
 removes all combining marks (category `Mn`) to leave the bare base sequence.
 Each base character maps to its vocabulary ID. Anything unknown maps to
 `<UNK>` (ID 1). The vocabulary is a JSON file (`char_to_idx`) shipped beside
-the model: 302 base characters for V1, 236 for V2/V3.
+the model: 236 base characters for rawi-v2 and rawi-v3.
 
 Because rawi works on the NFD form and treats every combining mark as a
 target, it restores not just the short vowels but also the hamza and the
@@ -100,7 +100,7 @@ A lookup table (`diac_to_idx`, inverted) turns the class back into the
 actual mark string, which is attached to the base letter. Output is
 recomposed to NFC.
 
-Shape: `(seq, 512) → (seq, C)`, where C is 73 for rawi V1 and 75 for V2/V3.
+Shape: `(seq, 512) → (seq, C)`, where C is 75 for rawi-v2 and rawi-v3.
 The class set is richer than the 15-mark scheme: besides the short vowels,
 sukun, shadda, and tanwin (and their shadda combinations), rawi's NFD
 classes include the hamza and the dagger alef. Class 0 means "no mark."
@@ -127,7 +127,7 @@ drift.
 
 Same overall shape, different details:
 
-- `rawi-v3` adds a second head. A shared BiLSTM feeds a presence head (one
+- `rawi-v3-int8` has a second head. A shared BiLSTM feeds a presence head (one
   logit per letter, through a sigmoid, answering "does this carry a mark?")
   and a value head (the C-class scores, answering "which mark?"). A mark is
   applied where `sigmoid(presence) > 0.5`. This makes the where/which split
@@ -136,7 +136,7 @@ Same overall shape, different details:
   rawi-v2 decides where, and rawi-v3's value head decides which. One input,
   one `session.run`, output `gated_cls` (one class per letter). The gating
   math (argmax, compare, select) runs inside the graph
-  ([§9.8](09-combining-models.md#98-stitching-an-ensemble-into-one-onnx-graph)).
+  ([§9.5](09-combining-models.md#95-stitching-the-ensemble-into-one-onnx-graph)).
 - `bilstm` (Zain Mahmood) adds Bahdanau (additive) attention after the
   BiLSTM, giving every letter a direct, weighted view of every other letter.
   It uses NFC, a 54-symbol vocabulary (`_BILSTM_C2I` in `_baselines.py`), a
@@ -150,7 +150,7 @@ Same overall shape, different details:
 
 ## 3.8 Where the designs come from
 
-The `rawi` family (V1/V2/V3, the gated ensemble, and the stitched ONNX) is
+The `rawi` family (V2, V3, and the stitched ONNX ensemble) is
 the original work of TigreGotico (Mike Hansen ran the training). `bilstm`
 is the work of Zain Mahmood, and `libtashkeel` of Musharraf Omer. This
 library re-exports both to ONNX and wraps them. Full attribution and

@@ -19,14 +19,14 @@ how much of the task the model owns.
 The standard menu is 15 classes. Nearly every diacritizer, including the
 bundled [`bilstm`](07-credits-and-license.md#bilstm) and
 [`libtashkeel`](07-credits-and-license.md#libtashkeel), and the external
-[CATT](10-benchmark-report.md#105-external-comparison-catt-and-why-cross-corpus-der-is-slippery),
+[CATT](10-benchmark-report.md#104-external-comparison-catt-and-why-cross-corpus-der-is-slippery),
 restores only the standard tashkeel: the three short vowels (fatha a,
 damma u, kasra i), sukun ("no vowel"), shadda ("doubled"), the three
 tanwin (-an/-un/-in), and the shadda combinations. Enumerate every legal
 combination on one letter and you get exactly 15. Within that job it is
 complete. Nothing is missing.
 
-rawi's menu is 73 (V1) or 75 (V2/V3) classes, because it also predicts two
+rawi's menu is 75 classes, because it also predicts two
 marks the 15-scheme treats as already given:
 
 - Hamza, the glottal stop. In writing it rides on a carrier letter as a
@@ -109,21 +109,11 @@ different forms:
 
 | model | where / which handling | full-test DER |
 |-------|------------------------|-------------:|
-| rawi (V1) | one head trained on marked positions only, learns which with high accuracy, over-marks (never abstains) | 18.49% (DER\* 3.07%, best of any model) |
 | rawi-v2 | one head, presence and value learned jointly, calibrated where and which | 2.29% |
-| `rawi-v2+rawi` | two models: V2 gates where, V1 supplies which | 2.19%† |
-| rawi-v3 | one network, two heads: a binary presence head (where) plus a 75-class value head (which), over a shared BiLSTM | 3.07% (DER\* 2.92%, best which-mark of any model) |
-| `rawi-ensemble` | V2 gates where, V3's value head supplies which (best which plus best where), int8, stitched into one ONNX | 2.03% (DER\* 2.94%, WER 7.49%) |
+| rawi-v3-int8 | one network, two heads: a binary presence head (where) plus a 75-class value head (which), over a shared BiLSTM | 3.04% (DER\* 2.93%, best which-mark of any model) |
+| `rawi-ensemble` | V2 decides where, V3's value head supplies which (best which plus best where), int8, stitched into one ONNX | 2.03% (DER\* 2.94%, WER 7.49%) |
 
-† Measured before the constraint flags existed
-([§10.1](10-benchmark-report.md#101-the-table)).
-
-rawi (V1) is a value model: it excels at choosing the correct mark once a
-mark is warranted, but it over-marks, traceable to a one-line training bug
-(its null-mark class shares the padding index the loss ignores, so it is
-never trained to abstain; see
-[§9.3](09-combining-models.md#93-why-rawi-v1-over-marks), fixed in
-rawi-v2). rawi-v2 is calibrated. It learns both decisions jointly and
+rawi-v2 is calibrated. It learns both decisions jointly and
 reaches 2.29% DER. rawi-v3 bakes the split into one architecture through
 two heads sharing an encoder, combined as `sigmoid(presence) > 0.5 ?
 value.argmax : no-mark`. Its value head sets the best DER\* (2.92%) of any
@@ -132,11 +122,9 @@ rawi-v3's which head for 2.03% DER, the best overall result. rawi-v3's
 learned presence gate does not match the calibration of an explicitly
 separate gate, so the two-model ensemble still leads.
 
-The factorization principle, the over-marking property, and the ceiling
-analysis are covered in
-[§9.3](09-combining-models.md#93-why-rawi-v1-over-marks). The full rawi
-family and the ensemble are at
-[§9.6](09-combining-models.md#96-the-rawi-family-and-the-flagship).
+The factorization principle and the ceiling analysis are covered in
+[§9](09-combining-models.md). The full rawi family and the ensemble are at
+[§9.3](09-combining-models.md#93-the-rawi-family-and-the-flagship).
 
 ## 11.3 Deliberately not novel, and why that is a feature
 
@@ -147,7 +135,7 @@ user-perceived:
 
 - About 1 ms per sentence, 2.5 MB int8: a single BiLSTM forward pass.
 - Lossless INT8: with no attention matmuls to degrade, quantizing rawi
-  moves DER by about 0.01 point (18.34% to 18.33% on V1). The `bilstm`
+  moves DER by about 0.01 point (2.29% to 2.30% on rawi-v2). The `bilstm`
   model's Bahdanau attention, by contrast, degrades from 4.95% to 12.89%
   under the same quantization
   ([§8.4](08-models-and-benchmarks.md#quantization-is-architecture-dependent)).
@@ -163,7 +151,7 @@ raw capacity for this deployment.
 
 | | task / label space | architecture | distinctive feature |
 |---|---|---|---|
-| rawi | NFD, 73/75-class, restores hamza and dagger-alef | plain BiLSTM; V3 adds a second head | broader task, where/which factorization, tiny and lossless int8 |
+| rawi | NFD, 75-class, restores hamza and dagger-alef | plain BiLSTM; V3 adds a second head | broader task, where/which factorization, tiny and lossless int8 |
 | `bilstm` | 15-class tashkeel | BiLSTM + Bahdanau attention | attention, but int8-lossy |
 | `libtashkeel` | 15-target | char plus hint encoder | accepts partial diacritics as hints; taskeen fallback for uncertain endings |
 | CATT | standard tashkeel | char transformer (EO/ED) plus char-BERT pretraining | high capacity; heavier, slower |
@@ -172,7 +160,7 @@ Bottom line: rawi is not novel as a network. It is an old, small
 architecture on purpose. It is distinctive because it solves a wider task
 (hamza and dagger-alef restoration through NFD labeling) that 15-class
 systems structurally cannot, and its where/which factorization, expressed
-across rawi (V1), rawi-v2, rawi-v3, and the ensemble, keeps demonstrating
+across rawi-v2, rawi-v3, and the ensemble, keeps demonstrating
 that a separate where-signal beats joint learning, all while staying small
 enough to quantize losslessly and run below a millisecond before TTS.
 

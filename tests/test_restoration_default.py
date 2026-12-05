@@ -6,7 +6,6 @@ import pytest
 
 import text2tashkeel
 from text2tashkeel import EXTERNAL, UNCONSTRAINED, Diacritizer, available_models
-from text2tashkeel._ensemble import _EnsembleBackend
 from text2tashkeel._registry import build_backend
 
 ARABIC_MARKS = {chr(c) for c in range(0x64B, 0x653)} | {"ٰ"}
@@ -29,16 +28,6 @@ DEV_DEFAULT = [
     ('rawi-ensemble', 'وانما هو :', 'وَإِنَّمَا هُوَ :'),
     ('rawi-ensemble', 'فقرا سعد :', 'فَقَرَأَ سَعْدٌ :'),
     ('rawi-ensemble', 'ومونته اي :', 'وَمُؤْنَتُهُ أَيْ :'),
-    ('bilstm-int8+rawi-int8', 'فقرا سعد :', 'فَقرَأَ سَعدٌ :'),
-    ('bilstm-int8+rawi-int8', 'قبل سواله .', 'قَبْلَ سُؤَالِه .'),
-    ('bilstm-int8+rawi-int8', 'ليلا يبطل سعيهم ،', 'لِئَلَّا يَبْطُلَ سَعْيُهمْ ،'),
-    ('bilstm-int8+rawi-int8', 'قال اكثر اهل العلم :', 'قَال أَكثر اهل الْعلم :'),
-    ('bilstm-int8+rawi-int8', 'وفي ماية مسنة وتبيعان ،', 'وَفِي مِائَةٍ مُسِنَّةٍ وَتَبِيعَانِ ،'),
-    ('bilstm-int8+rawi-int8', 'ومن الوسايل وهي ثلاثة :', 'وَمِنْ الْوَسَائِلِ وَهيَ ثَلَاثَةٌ :'),
-    ('bilstm-int8+rawi-int8', 'ودخل مع البايع على ذلك ،', 'وَدَخَلَ مَعَ الْبَائِعِ عَلَى ذَلِكَ ،'),
-    ('bilstm-int8+rawi-int8', 'ومعلوم ان رويا الانبياء .', 'وَمَعلُومٌ ان رُؤْيَا الانبِيَاء .'),
-    ('bilstm-int8+rawi-int8', 'وقيل سببه ان عايشة رجعت .', 'وَقِيلَ سَبَبُهُ انَّ عَائِشَةَ رَجَعَتْ .'),
-    ('bilstm-int8+rawi-int8', 'وقد بيناه في كتب المسايل ،', 'وَقَد بَيَّنَّاهُ فِي كُتُبِ الْمَسَائِلِ ،'),
 ]
 
 
@@ -50,7 +39,7 @@ def test_allow_restoration_is_off_by_default():
 
 
 def test_default_call_keeps_the_letters():
-    out = Diacritizer("bilstm-int8+rawi-int8").diacritize("كِتاب")
+    out = Diacritizer("rawi-v2-int8").diacritize("كِتاب")
     assert letters(out) == "كتاب"
     assert out.startswith("كِ")
 
@@ -73,6 +62,4 @@ def test_each_model_is_unconstrained_or_takes_the_flags(model):
         with pytest.raises(ValueError, match="allow_restoration"):
             build_backend(model, allow_restoration=False)
     else:
-        backend = build_backend(model, allow_restoration=True)
-        decider = backend.value if isinstance(backend, _EnsembleBackend) else backend
-        assert decider.allow_restoration is True
+        assert build_backend(model, allow_restoration=True).allow_restoration is True

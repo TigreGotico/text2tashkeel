@@ -161,8 +161,8 @@ def test_run_builds_the_model_with_one_onnxruntime_thread_on_one_cpu_and_restore
     monkeypatch.setattr(_hub, "_session", session)
     cpus = os.sched_getaffinity(0)
     for _ in range(2):   # the second run must build the model again and name its files again
-        result = suite.run("tiny", str(gold), "rawi-v2-int8+rawi-int8")
-        assert len(result["model"]["files"]) == 4
+        result = suite.run("tiny", str(gold), "rawi-v2-int8")
+        assert len(result["model"]["files"]) == 2
     assert seen and set(seen) == {("1", 1)}
     assert os.environ["TT_ORT_THREADS"] == "7" and os.sched_getaffinity(0) == cpus
     assert result["speed"]["onnxruntime_threads"] == 1 and result["speed"]["one_cpu"]

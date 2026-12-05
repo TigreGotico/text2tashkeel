@@ -27,10 +27,10 @@ def test_bilstm_label_map_is_15_classes():
         assert _BILSTM_ID2LABEL[i].startswith("ّ")
 
 
-def test_rawi_vocab_loads_and_has_73_classes():
-    v = json.loads((Path(_MODELS_DIR) / "rawi.vocab.json").read_text(encoding="utf-8"))
+def test_rawi_v2_vocab_loads_and_has_75_classes():
+    v = json.loads((Path(_MODELS_DIR) / "rawi_v2.vocab.json").read_text(encoding="utf-8"))
     assert "char_to_idx" in v and "diac_to_idx" in v
-    assert len(dict(v["diac_to_idx"])) == 73
+    assert len(dict(v["diac_to_idx"])) == 75
 
 
 def test_libtashkeel_maps_load():
@@ -42,6 +42,6 @@ def test_libtashkeel_maps_load():
 
 
 def test_all_model_files_present():
-    for f in ("bilstm.onnx", "bilstm.int8.onnx", "rawi.onnx", "rawi.int8.onnx",
-              "libtashkeel.onnx"):
+    for f in ("rawi_ensemble.int8.onnx", "rawi_v2.onnx", "rawi_v2.int8.onnx", "rawi_v3.int8.onnx",
+              "rawi_v2.vocab.json", "bilstm.onnx", "libtashkeel.onnx", "libtashkeel.maps.json"):
         assert (Path(_MODELS_DIR) / f).exists(), f

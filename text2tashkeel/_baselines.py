@@ -26,7 +26,6 @@ def _is_arabic_letter(c: str) -> bool:
     return "ء" <= c <= "ي"
 
 
-
 # The trained tokenizer and label map of bilstm (tests/test_vocab.py locks them).
 _BILSTM_LETTERS = "ءآأؤإئابةتثجحخدذرزسشصضطظعغ" "ـفقكلمنهوي"
 _BILSTM_PUNCT = " .,،؛:؟!()-\"'\n"
@@ -56,8 +55,7 @@ def _windows(s: str, size: int):
     yield start, len(s)
 
 
-class _BilstmBackend:
-    constrained = False
+class _BilstmBackend(_hub._Backend):
     # The attention memory of the model grows with the square of the input length,
     # so a longer input runs in cores, each with context on both sides.
     _WINDOW = 400
@@ -84,11 +82,6 @@ class _BilstmBackend:
             preds.append(self._run(s[ca:cb])[a - ca:b - ca])
         return s, np.concatenate(preds)
 
-    def mark_mask(self, text: str) -> np.ndarray:
-        """Per base char: True where it gets a mark."""
-        _, cls = self._predict(text)
-        return cls != 0 if cls is not None else np.zeros(0, dtype=bool)
-
     def diacritize(self, text: str) -> str:
         s, pred = self._predict(text)
         if not s:
@@ -97,12 +90,9 @@ class _BilstmBackend:
         return unicodedata.normalize("NFC", out)
 
 
-
 # ── libtashkeel ────────────────────────────────────────────────────────────
-class _LibtashkeelBackend:
+class _LibtashkeelBackend(_hub._Backend):
     """Port of mush42/libtashkeel's pure-prediction path (no hints, no taskeen)."""
-
-    constrained = False
 
     _NUMERALS = set("0123456789٠١٢٣٤٥٦٧٨٩")
     _DIAC = {chr(c) for c in (1618, 1617, 1614, 1615, 1616, 1611, 1612, 1613)}
@@ -172,29 +162,15 @@ class _LibtashkeelBackend:
                 out.append(c + next(it, ""))
         return unicodedata.normalize("NFC", "".join(out))
 
-    def mark_mask(self, text: str) -> np.ndarray:
-        """Per base char of the stripped text: True where it gets a mark."""
-        text = _strip(text)
-        removed, diacs = self._run(text)
-        if diacs is None:
-            return np.zeros(sum(1 for c in text if c not in self._DIAC), dtype=bool)
-        flags, it = [], (d != "" for d in diacs)
-        for c in text:
-            if c in self._DIAC:
-                continue
-            flags.append(False if c in removed else next(it, False))
-        return np.array(flags, dtype=bool)
-
 
 # ── shakkala (third-party baseline) ──────────────────────────────────────────
-class _ShakkalaBackend:
+class _ShakkalaBackend(_hub._Backend):
     """Ahmad Barqawi's Shakkala v3, re-exported to ONNX (MIT). Fixed 315-length: the
     input is char-id-padded to 315 and the model emits one of 28 harakat classes per
     position. Input longer than 315 characters is diacritized up to the limit and the
     tail returned bare. See TigreGotico/shakkala-diacritizer."""
 
     _MAXLEN = 315
-    constrained = False
 
     def __init__(self, onnx_path: Path, in_vocab_path, out_vocab_path, providers=None) -> None:
         self.i2v = json.loads(Path(in_vocab_path).read_text(encoding="utf-8"))
@@ -218,7 +194,7 @@ class _ShakkalaBackend:
 
 
 # ── CATT (third-party baseline) ──────────────────────────────────────────────
-class _CattBackend:
+class _CattBackend(_hub._Backend):
     """Abjad AI's encoder-only CATT (Apache-2.0), with the transformer encoder and its
     non-autoregressive classifier head stitched into one ONNX. Buckwalter-tokenized;
     emits one of 18 tashkeel tags per character. The tokenizer is vendored
@@ -228,7 +204,6 @@ class _CattBackend:
     the words (runs of letters it knows) joined by single spaces, and the marks
     go back into the input text at the letter positions."""
 
-    constrained = False
     # The position table of the model has 1024 rows.
     _CHUNK = 500
     _MODEL_CHAR = {"ٱ": "ا"}

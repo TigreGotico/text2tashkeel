@@ -39,7 +39,7 @@ def test_benchmark_strips_gold_before_the_model(monkeypatch):
     assert result["stats"]["identity"] == EXPECTED
 
 
-@pytest.mark.parametrize("script", ["parallel_benchmark", "bench_v2_gate", "bench_v3_value"])
+@pytest.mark.parametrize("script", ["parallel_benchmark"])
 def test_parallel_scripts_strip_gold_before_the_model(monkeypatch, script):
     bench = _load(script)
     monkeypatch.setattr(bench, "_MODELS", {"identity": Identity()})

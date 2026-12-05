@@ -31,8 +31,6 @@ print(
     " - 'rawi-ensemble' is the default and most accurate: rawi-v2 decides where a\n"
     "   mark goes, rawi-v3's value head decides which, in one stitched ONNX (2.03% DER).\n"
     " - 'rawi-v2-int8' is the lean single model (2.30% DER, ~1 ms, 2.5 MB).\n"
-    " - 'rawi' (V1) chooses the right mark best but over-marks on its own — a one-line\n"
-    "   training bug (docs/09 §9.3); it serves as an ensemble value model.\n"
     " - int8 variants are lossless for these attention-free LSTMs, and smaller.\n"
     "See benchmarks/README.md and docs/10 for measured accuracy/latency + the caveat."
 )

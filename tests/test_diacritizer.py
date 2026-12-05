@@ -21,17 +21,15 @@ def _strip_marks(s):
 
 def test_available_models():
     assert available_models() == [
-        "bilstm", "bilstm-int8", "rawi", "rawi-int8", "rawi-v2", "rawi-v2-int8", "rawi-v3", "rawi-v3-int8",
-        "libtashkeel",
-        "shakkala", "shakkala-int8", "catt", "catt-int8", "catt-ed", "catt-ed-int8",
-        "bilstm+rawi", "bilstm+rawi-int8",
-        "libtashkeel+rawi", "libtashkeel+rawi-int8", "bilstm-int8+rawi-int8",
-        "bilstm+libtashkeel+rawi", "bilstm+libtashkeel+rawi-int8",
-        "rawi-v2+rawi", "rawi-v2+rawi-int8", "rawi-v2-int8+rawi-int8",
-        "rawi-v2+rawi-v3", "rawi-v2-int8+rawi-v3-int8",
-        "rawi-ensemble",
-        "rawi-fasih", "barq",
+        "rawi-ensemble", "rawi-v2", "rawi-v2-int8", "rawi-v3-int8", "bilstm", "libtashkeel",
+        "shakkala-int8", "catt-int8", "catt-ed-int8", "rawi-fasih", "barq",
     ]
+
+
+@pytest.mark.parametrize("model", ["rawi", "bilstm-int8", "rawi-v2-int8+rawi-int8"])
+def test_removed_model_name_raises(model):
+    with pytest.raises(ValueError, match="choose from"):
+        Diacritizer(model)
 
 
 @pytest.mark.parametrize("model", MODELS)

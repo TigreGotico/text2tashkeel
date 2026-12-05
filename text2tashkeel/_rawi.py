@@ -22,7 +22,7 @@ def _bare(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn")
 
 
-class _RawiVocab:
+class _RawiVocab(_hub._Backend):
     """A session and the char and class vocabulary of a rawi vocab JSON."""
 
     def __init__(self, onnx_path: Path, vocab_path: Path, providers) -> None:
@@ -122,11 +122,6 @@ class _RawiBackend(_RawiVocab):
         )
         return unicodedata.normalize("NFC", out)
 
-    def mark_mask(self, text: str) -> np.ndarray:
-        """Per base char: True where it gets a mark. Index-aligns with any rawi `_predict`."""
-        _, pred = self._predict(text)
-        return pred != 0 if pred is not None else np.zeros(0, dtype=bool)
-
     def diacritize(self, text: str) -> str:
         bare, pred = self._predict(text)
         if not bare:
@@ -136,9 +131,8 @@ class _RawiBackend(_RawiVocab):
 
 class _RawiV3Backend(_RawiVocab):
     """rawi V3: a presence head (does this letter carry a mark?) and a value head
-    (which mark?) on one BiLSTM. See docs/09 §9.11."""
+    (which mark?) on one BiLSTM."""
 
-    constrained = False
 
     def __init__(self, onnx_path: Path, vocab_path: Path, threshold: float = 0.5,
                  providers=None) -> None:
@@ -152,10 +146,6 @@ class _RawiV3Backend(_RawiVocab):
         pres, val = self.sess.run(["presence", "value"], {"input": self._ids(bare)})
         gate = (1.0 / (1.0 + np.exp(-pres[0]))) > self.threshold
         return bare, gate, val[0].argmax(-1)
-
-    def mark_mask(self, text: str) -> np.ndarray:
-        _, gate, _ = self._predict(text)
-        return gate if gate is not None else np.zeros(0, dtype=bool)
 
     def diacritize(self, text: str) -> str:
         bare, gate, cls = self._predict(text)
@@ -200,9 +190,7 @@ def _render(text: str, bare: str, cls, i2a: dict, gate=None) -> str:
 class _StitchedEnsembleBackend(_RawiVocab):
     """rawi-v2 gate and rawi-v3 value head in one ONNX graph (see
     tools/build_ensemble_v2v3_onnx.py); output `gated_cls` is one class id per
-    position. With the constraints off, the output equals the Python ensemble of
-    the same models. With the default constraints it differs: the gate inside
-    this graph decodes without them."""
+    position. The gate inside the graph decodes without the constraints."""
 
     constrained = True
 

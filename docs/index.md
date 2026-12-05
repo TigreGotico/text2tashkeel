@@ -2,13 +2,6 @@
 
 text2tashkeel puts the missing vowel marks back into Arabic text, offline, with small ONNX models.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/where-which-dark.svg">
-  <img alt="Diacritic error rate on the full test split: rawi-ensemble 2.03 %, the lowest; rawi V1 18.49 % on all positions but 3.07 % on marked positions." src="images/where-which.svg">
-</picture>
-
-`images/plot_where_which.py` makes this figure from `benchmarks/results_*.txt`.
-
 ## Quickstart
 
 ```bash
@@ -45,11 +38,11 @@ where the name `text2tashkeel` comes from.
 The library is a single small API over a set of interchangeable ONNX models.
 You choose the one that fits your accuracy, speed, or size budget, and the
 library handles tokenization and decoding. The set spans fast single models
-(`rawi-v2`, `bilstm`, `libtashkeel`, and INT8 variants) and gated ensembles
-that combine them for higher accuracy. The flagship default `rawi-ensemble`
-is one such ensemble, shipped as a single ONNX file. Page
+(`rawi-v2-int8`, `bilstm`, `libtashkeel`, and others) and the flagship
+default `rawi-ensemble`, which combines two rawi networks for higher
+accuracy and ships as a single ONNX file. Page
 [8](08-models-and-benchmarks.md) compares accuracy and speed. Page
-[9](09-combining-models.md) explains the ensembles.
+[9](09-combining-models.md) explains the where and which split.
 
 The deep dive on model internals ([page 3](03-architecture.md)) walks through
 one representative model end to end. The other models share the overall
@@ -67,7 +60,7 @@ shape but differ in vocabulary, labels, and normalization.
 | 6 | [Glossary](06-glossary.md) | Definitions of the Arabic and machine-learning terms used in these pages. |
 | 7 | [Credits and license](07-credits-and-license.md) | Where each model comes from, with full credit to the original authors. |
 | 8 | [Models and benchmarks](08-models-and-benchmarks.md) | The bundled models compared, and why the scores need a caveat. |
-| 9 | [Combining models](09-combining-models.md) | How gated ensembles split where a mark goes from which mark it is, and how the flagship combines two models with no retraining. |
+| 9 | [Combining models](09-combining-models.md) | How the diacritization task splits into where a mark goes and which mark it is, and how the flagship combines two models with no retraining. |
 | 10 | [Full benchmark report](10-benchmark-report.md) | All models on the full test set: accuracy, latency, and size, with Pareto plots. The voice-pipeline picker. |
 | 11 | [What makes rawi different](11-what-makes-rawi-different.md) | rawi's distinctive features: a wider task (it restores the hamza and dagger-alef) and a where/which factorization, not a fancy network. |
 | 12 | [Install, models and CLI](12-install-models-cli.md) | Install options, the bundled models, custom models with `register_model`, and the command line. |
@@ -88,9 +81,9 @@ thinking.
 
 ## Credit where it is due
 
-The rawi family, `rawi` (V1), `rawi-v2`, the two-head `rawi-v3`, and the
+The rawi family, `rawi-v2`, the two-head `rawi-v3`, and the
 `rawi-ensemble` flagship, is original work by TigreGotico: the models, the
-corpus, the gated-ensemble method, and the analysis behind them (Mike Hansen
+corpus, the where and which method, and the analysis behind them (Mike Hansen
 ran the V2/V3 training). Two further models are independent third-party
 work, re-exported here with credit: `bilstm` (a BiLSTM and Bahdanau-attention
 diacritizer) by Zain Mahmood, and `libtashkeel` by Musharraf Omer, both under

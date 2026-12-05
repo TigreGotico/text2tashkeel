@@ -27,7 +27,7 @@ return nfc(out)                                       # ⑤ recompose to NFC
 | ④ argmax + attach | top class per letter → its mark, attached to the base letter | — |
 | ⑤ recompose | NFC-normalize the result | `str` |
 
-`N` is the number of base characters, and `C` is the class count (73/75 for
+`N` is the number of base characters, and `C` is the class count (75 for
 rawi, 15 for bilstm). There is one prediction per base character, so the
 alignment never drifts. The flagship `rawi-ensemble` follows the same shape
 with one extra wrinkle: its ONNX returns the already-gated class directly
@@ -40,8 +40,8 @@ in Python. The signatures differ slightly:
 
 | Model | input | output |
 |-------|-------|--------|
-| rawi (V1/V2) | `input` int64 `(batch, seq)` | `output` float32 `(batch, seq, C)` |
-| rawi-v3 | `input` | `presence (batch, seq)`, `value (batch, seq, 75)` |
+| rawi-v2 | `input` int64 `(batch, seq)` | `output` float32 `(batch, seq, C)` |
+| rawi-v3-int8 | `input` | `presence (batch, seq)`, `value (batch, seq, 75)` |
 | rawi-ensemble | `input` | `gated_cls` int64 `(batch, seq)` |
 | bilstm | `input_ids` | `logits` float32 `(batch, seq, 15)` |
 
@@ -73,14 +73,13 @@ safe pattern.
 
 Every bundled model is INT8, and so is the default `rawi-ensemble`. INT8
 stores weights as 8-bit integers instead of 32-bit floats, about 4 times
-smaller and a bit faster to load, produced by dynamic quantization
-([`benchmarks/quantize.py`](../benchmarks/quantize.py)).
+smaller and a bit faster to load, produced by dynamic quantization.
 
 Whether INT8 costs accuracy depends on the architecture:
 
 | Model | fp32 → INT8 DER | verdict |
 |-------|-----------------|---------|
-| rawi / rawi-v2 / rawi-v3 (no attention) | about no change (for example 2.29% → about 2.30%) | lossless |
+| rawi-v2 / rawi-v3 (no attention) | about no change (for example 2.29% → about 2.30%) | lossless |
 | bilstm (BiLSTM + attention) | 4.95% → 12.89% | lossy — attention matmuls are quant-sensitive |
 
 So the flagship and the rawi singles ship and run as INT8 with no accuracy

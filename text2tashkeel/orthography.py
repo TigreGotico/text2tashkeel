@@ -1,55 +1,17 @@
-"""What the writing already decided — and what it left to the model.
+"""What the writing already decided, and what it left to the model.
 
-These models do not predict "a vowel". They predict, per letter, one of ~75
-**classes**, where a class is a whole combining-mark sequence. And 29 of those
-classes carry a **hamza or a madda**, because rawi normalizes to NFD (⟨أ⟩ → alif
-+ hamza) and therefore treats the hamza as a *mark on a bare alif* rather than as
-a letter in its own right.
+The rawi models normalize to NFD, so a hamza or a madda is a mark on a bare
+alif, and 29 of their classes carry one. A model can so change a letter (⟨آ⟩ to
+⟨أ⟩) or overwrite a mark that a human wrote. The constraints remove the classes
+that contradict the input before the argmax, so the model cannot choose them.
 
-That is a defensible modelling choice. It also means **the model can change the
-letter**, and it does:
+* :data:`ORTHOGRAPHIC_MARKS` (hamza above, hamza below, madda) are written; a
+  class that drops or swaps one is removed.
+* :data:`VOCALIC_MARKS` (ḥarakāt, shadda, tanwīn, dagger alef) are what the
+  reader supplies; the model chooses them.
 
-    ⟨آ⟩ decomposes to alif + madda. Asked to classify that alif, the model often
-    answers "hamza above". The word comes back as ⟨أ⟩ and the long /aː/ the madda
-    stood for is simply gone — آبد /ʔaːbid/ becomes أَبْد /ʔabd/. On a 17.5k-word
-    WikiPron sweep this happened to **6.5%** of words.
-
-The same mechanism lets it **overwrite a human's tashkeel**: asked about a letter
-that already carries a kasra, it answers with whatever class it likes, and كِتَاب
-comes back as كَتَاب.
-
-Neither is a hard problem. Both are the model being asked a question the text had
-already answered.
-
-## The fix, and why it is a mask and not a correction
-
-Correcting the output afterwards works, but it is the wrong shape: the model was
-allowed to make a choice that was never open. Instead we **remove the classes that
-contradict the text before the argmax is taken**. A masked class cannot be chosen,
-so the error is not repaired — it cannot occur.
-
-The rule separates two kinds of mark, and the separation is exactly what an abjad
-is:
-
-* :data:`ORTHOGRAPHIC_MARKS` — hamza above, hamza below, madda. These are
-  **written**. They are how the word is spelled. A reader does not restore them
-  because they were never missing.
-* :data:`VOCALIC_MARKS` — the ḥarakāt, shadda, tanwīn, dagger alef. These are
-  **omitted**. They are what a reader supplies, and they are the entire reason a
-  diacritizer exists.
-
-Mask the first. Leave the second free.
-
-## The rule is asymmetric, deliberately
-
-Destroying written information is always wrong, so a class that drops or swaps a
-mark the source carries is removed unconditionally.
-
-*Adding* a mark to a letter that carries none is a different act — a bare alif
-typed where ⟨أ⟩ was meant is a real and common misspelling, and restoring the
-hamza is a documented capability of these models, not a bug. So where the source
-is silent, the model stays free. Forbidding that would fix one bug by throwing
-away a feature.
+Where the input letter has no mark, the model may add a hamza only when
+restoration is allowed.
 """
 
 from __future__ import annotations
