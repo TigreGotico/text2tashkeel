@@ -14,8 +14,7 @@ import numpy as np
 
 from text2tashkeel import _hub
 
-# The Arabic tashkeel combining marks we strip from inputs (so the model always
-# predicts from a bare skeleton). U+064B–U+0652 plus superscript alef U+0670.
+# U+064B–U+0652 and the superscript alef U+0670.
 _STRIP = {chr(c) for c in range(0x64B, 0x653)} | {"ٰ"}
 
 
@@ -28,9 +27,7 @@ def _is_arabic_letter(c: str) -> bool:
 
 
 
-# ── bilstm ─────────────────────────────────────────────────────────────────
-# Vocab + label map are inlined (they are the trained tokenizer; a mismatch
-# would silently corrupt every prediction — see tests/test_vocab.py).
+# The trained tokenizer and label map of bilstm (tests/test_vocab.py locks them).
 _BILSTM_LETTERS = "ءآأؤإئابةتثجحخدذرزسشصضطظعغ" "ـفقكلمنهوي"
 _BILSTM_PUNCT = " .,،؛:؟!()-\"'\n"
 _BILSTM_UNK = 1
@@ -60,6 +57,7 @@ def _windows(s: str, size: int):
 
 
 class _BilstmBackend:
+    constrained = False
     # The attention memory of the model grows with the square of the input length,
     # so a longer input runs in cores, each with context on both sides.
     _WINDOW = 400
@@ -73,7 +71,6 @@ class _BilstmBackend:
         return self.sess.run(["logits"], {"input_ids": ids})[0][0].argmax(-1)
 
     def _predict(self, text: str):
-        """Return (stripped_text, predicted_class_per_char)."""
         s = _strip(text)
         if not s:
             return s, None
@@ -88,9 +85,7 @@ class _BilstmBackend:
         return s, np.concatenate(preds)
 
     def mark_mask(self, text: str) -> np.ndarray:
-        """Per base char: True if this position gets a mark (class != 0). Used as
-        a gate — equivalent to _marks_of(diacritize(text)) but without building or
-        re-parsing the output string."""
+        """Per base char: True where it gets a mark."""
         _, cls = self._predict(text)
         return cls != 0 if cls is not None else np.zeros(0, dtype=bool)
 
@@ -106,6 +101,8 @@ class _BilstmBackend:
 # ── libtashkeel ────────────────────────────────────────────────────────────
 class _LibtashkeelBackend:
     """Port of mush42/libtashkeel's pure-prediction path (no hints, no taskeen)."""
+
+    constrained = False
 
     _NUMERALS = set("0123456789٠١٢٣٤٥٦٧٨٩")
     _DIAC = {chr(c) for c in (1618, 1617, 1614, 1615, 1616, 1611, 1612, 1613)}
@@ -144,12 +141,13 @@ class _LibtashkeelBackend:
         diac = [d if d in self.hintmap else "" for d in diac]
         return "".join(clean), diac
 
-    def diacritize(self, text: str) -> str:
-        text = _strip(text)  # unified "from scratch" semantics; hints unused
+    def _run(self, text: str):
+        """(characters the model does not read, marks per read character), or
+        (removed, None) when no character is read."""
         valid, removed = self._to_valid(text)
         clean, hints = self._split_chars_diac(valid)
         if not clean:
-            return text
+            return removed, None
         ci = np.array([[self.inmap[c] for c in clean]], dtype=np.int64)
         di = np.array([[self.hintmap[h] for h in hints]], dtype=np.int64)
         il = np.array([len(clean)], dtype=np.int64)
@@ -157,7 +155,13 @@ class _LibtashkeelBackend:
             ["predictions"],
             {"char_inputs": ci, "diac_inputs": di, "input_lengths": il},
         )[0][0]
-        diacs = [self.id2target[int(p)] for p in pred if int(p) != self.pad_id]
+        return removed, [self.id2target[int(p)] for p in pred if int(p) != self.pad_id]
+
+    def diacritize(self, text: str) -> str:
+        text = _strip(text)
+        removed, diacs = self._run(text)
+        if diacs is None:
+            return text
         out, it = [], iter(diacs)
         for c in text:
             if c in self._DIAC:
@@ -169,29 +173,17 @@ class _LibtashkeelBackend:
         return unicodedata.normalize("NFC", "".join(out))
 
     def mark_mask(self, text: str) -> np.ndarray:
-        """Per base char of the stripped text: True if it gets a mark. Used as a
-        gate — equivalent to _marks_of(diacritize(text)) without building/normalizing
-        the output string. (id2target is "" exactly when no mark is placed.)"""
+        """Per base char of the stripped text: True where it gets a mark."""
         text = _strip(text)
-        valid, removed = self._to_valid(text)
-        clean, hints = self._split_chars_diac(valid)
-        if not clean:
+        removed, diacs = self._run(text)
+        if diacs is None:
             return np.zeros(sum(1 for c in text if c not in self._DIAC), dtype=bool)
-        ci = np.array([[self.inmap[c] for c in clean]], dtype=np.int64)
-        di = np.array([[self.hintmap[h] for h in hints]], dtype=np.int64)
-        il = np.array([len(clean)], dtype=np.int64)
-        pred = self.sess.run(
-            ["predictions"],
-            {"char_inputs": ci, "diac_inputs": di, "input_lengths": il},
-        )[0][0]
-        marks = (self.id2target[int(p)] != "" for p in pred if int(p) != self.pad_id)
-        flags, it = [], marks
+        flags, it = [], (d != "" for d in diacs)
         for c in text:
             if c in self._DIAC:
                 continue
             flags.append(False if c in removed else next(it, False))
         return np.array(flags, dtype=bool)
-
 
 
 # ── shakkala (third-party baseline) ──────────────────────────────────────────
@@ -202,6 +194,7 @@ class _ShakkalaBackend:
     tail returned bare. See TigreGotico/shakkala-diacritizer."""
 
     _MAXLEN = 315
+    constrained = False
 
     def __init__(self, onnx_path: Path, in_vocab_path, out_vocab_path, providers=None) -> None:
         self.i2v = json.loads(Path(in_vocab_path).read_text(encoding="utf-8"))
@@ -235,6 +228,7 @@ class _CattBackend:
     the words (runs of letters it knows) joined by single spaces, and the marks
     go back into the input text at the letter positions."""
 
+    constrained = False
     # The position table of the model has 1024 rows.
     _CHUNK = 500
     _MODEL_CHAR = {"ٱ": "ا"}
@@ -301,10 +295,8 @@ class _CattBackend:
 
 # ── CATT encoder-decoder (autoregressive, out of tier) ───────────────────────
 class _CattEDBackend(_CattBackend):
-    """CATT's encoder-*decoder* variant — autoregressive (the decoder is run once per
-    output position, feeding back its own tags with a causal mask), so it ships as two
-    ONNX (encoder + decoder), not a stitched single graph, and is far slower than the
-    encoder-only `catt`. Provided for completeness. See TigreGotico/catt-diacritizer."""
+    """CATT's autoregressive encoder-decoder: two ONNX files, and the decoder runs
+    once per output position. See TigreGotico/catt-diacritizer."""
 
     # The decode time grows with the square of the length.
     _CHUNK = 150

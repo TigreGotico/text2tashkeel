@@ -8,6 +8,7 @@ import numpy as np
 
 from text2tashkeel import _registry
 from text2tashkeel._rawi import _ORTHO_MARKS, _RawiBackend, _render
+from text2tashkeel.orthography import source_marks
 
 _MARK_SET = {chr(c) for c in range(0x64B, 0x653)}
 
@@ -31,25 +32,10 @@ def _marks_of(text: str) -> np.ndarray:
 
 
 class _EnsembleBackend:
-    """Agreement-gated ensemble (see
-    docs/09-combining-models.md).
-
-    The models split the job by their strengths:
-      * one or more **gate** models decide WHERE a mark goes — they are
-        well-calibrated on the mark / no-mark decision;
-      * the **value** model (rawi) decides WHICH mark — it has the best per-marked
-        position accuracy, but over-marks on its own.
-
-    We keep the value model's predicted mark only at positions the gate approves,
-    which suppresses the value model's confident over-marking. With several gates,
-    ``combine='any'`` approves a position if ANY gate marks it (permissive — best
-    on our benchmark), ``'all'`` requires every gate to mark it (strict). The
-    result beats every single model. Costs one ONNX run per model per sentence.
-
-    Alignment: rawi normalizes NFD (أ→ا), the gates NFC, but both yield one
-    position per base letter, so we index-align with a length-check fallback (a
-    gate whose length disagrees on a given sentence is skipped for it).
-    """
+    """The value model's class stays only where the gates mark the letter (see
+    docs/09-combining-models.md). ``combine='any'`` takes the union of the gates,
+    ``'all'`` the intersection. A gate whose mask length differs from the value
+    model's base sequence on a sentence is skipped for that sentence."""
 
     def __init__(self, gates, value: str = "rawi", combine: str = "any",
                  providers=None) -> None:
@@ -58,17 +44,12 @@ class _EnsembleBackend:
         self.combine = combine
 
     def diacritize(self, text: str) -> str:
-        # Value model supplies WHICH mark via its class-per-char prediction. Both
-        # rawi backends expose `_predict`; V1/V2 return (bare, cls) and V3 returns
-        # (bare, gate, cls) — taking [0]/[-1] uses V3's *value* head and ignores its
-        # own presence gate (the ensemble's gates decide WHERE).
+        # V1/V2 `_predict` gives (bare, cls), V3 (bare, gate, cls): V3's own gate is not used.
         pred = self.value._predict(text)
         bare, cls = pred[0], pred[-1]
         if not bare:
             return text
         n = len(bare)
-        # Fast path: gates expose mark_mask (argmax → bool, no string build/parse).
-        # Identical result to _marks_of(gate.diacritize(text)), ~5× cheaper.
         masks = []
         for g in self.gates:
             mm = getattr(g, "mark_mask", None)
@@ -80,15 +61,11 @@ class _EnsembleBackend:
             gate = masks[0].copy()
             for m in masks[1:]:
                 gate = gate | m if self.combine == "any" else gate & m
-        if gate is not None and hasattr(self.value, "preserve_orthography"):
-            # The value model's constraints already fixed the positions the
-            # writing decided. A gate that says "no mark" there would delete a
-            # human's tashkeel or a madda, so those positions pass every gate.
-            from text2tashkeel.orthography import source_marks
-            src_bare, src_marks = source_marks(text, _RawiBackend._normalize)
-            if src_bare == bare:
-                for i, marks in enumerate(src_marks):
-                    if ((self.value.respect_existing and marks - _ORTHO_MARKS)
-                            or (self.value.preserve_orthography and marks & _ORTHO_MARKS)):
-                        gate[i] = True
+        if gate is not None and self.value.constrained:
+            # A position the writing decided passes every gate, so that no gate
+            # deletes a human's tashkeel or a madda.
+            for i, marks in enumerate(source_marks(text, _RawiBackend._normalize)[1]):
+                if ((self.value.respect_existing and marks - _ORTHO_MARKS)
+                        or (self.value.preserve_orthography and marks & _ORTHO_MARKS)):
+                    gate[i] = True
         return _render(text, bare, cls, self.value.i2a, gate)

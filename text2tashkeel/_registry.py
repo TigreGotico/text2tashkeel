@@ -83,11 +83,9 @@ _REGISTRY = {
     # tools/build_ensemble_v2v3_onnx.py). Here it composes the two bundled models.
     "rawi-v2+rawi-v3": lambda p: _EnsembleBackend(["rawi-v2"], "rawi-v3", "any", p),
     "rawi-v2-int8+rawi-v3-int8": lambda p: _EnsembleBackend(["rawi-v2-int8"], "rawi-v3-int8", "any", p),
-    # flagship as a single stitched ONNX (one session.run) — the default. The
-    # same two models as rawi-v2-int8+rawi-v3-int8, in one 4.9 MB file: DER
-    # 2.03% here, 2.04%† composed († measured before the constraint flags
-    # existed). The outputs differ only under the default constraints: the
-    # composed gate decodes under them, and the stitched gate does not.
+    # The default: rawi-v2-int8+rawi-v3-int8 as one stitched ONNX (one session.run).
+    # The outputs differ under the default constraints only: the composed gate
+    # decodes under them, and the stitched gate does not.
     "rawi-ensemble": lambda p: _StitchedEnsembleBackend(
         _hub._model_path("rawi_ensemble.int8.onnx"), _hub._model_path("rawi_v2.vocab.json"), p
     ),
@@ -113,9 +111,9 @@ BUNDLED = frozenset({
 # Third-party models that download from their upstream repository on first use.
 EXTERNAL = frozenset({"rawi-fasih", "barq"})
 
-# Models with no constraint decoder: their decider (the model itself, or an
-# ensemble's value model) is not a _RawiBackend or _StitchedEnsembleBackend. They
-# can change a letter, and a constraint flag on them raises ValueError.
+# Models whose decider (the model, or an ensemble's value model) has
+# `constrained = False`. They can change a letter, and a constraint flag on them
+# raises ValueError.
 UNCONSTRAINED = frozenset({
     "bilstm", "bilstm-int8", "rawi-v3", "rawi-v3-int8", "libtashkeel",
     "shakkala", "shakkala-int8", "catt", "catt-int8", "catt-ed", "catt-ed-int8",
@@ -201,19 +199,16 @@ _DEFAULT_CONSTRAINTS = (True, True, False)
 
 def _apply_constraints(backend, preserve_orthography, respect_existing,
                        allow_restoration):
-    """Set the constraints on *backend* and on any backend it delegates to.
-
-    An ensemble's **value** model is the one that chooses the class, so setting
-    them there is what makes the ensemble honour them too — the constraint rides
-    with the decision, not with the wrapper.
-    """
+    """Set the constraints on *backend*, or on an ensemble's value model and gates."""
+    members = [backend]
     if isinstance(backend, _EnsembleBackend):
-        # Its gates and value model come from the shared cache. Copies carry the
-        # constraints; the ONNX sessions stay shared.
+        # Its members come from the shared cache. Copies carry the constraints;
+        # the ONNX sessions stay shared.
         backend.value = copy.copy(backend.value)
         backend.gates = [copy.copy(g) for g in backend.gates]
-    for b in (backend, getattr(backend, "value", None), *getattr(backend, "gates", ())):
-        if b is None or not hasattr(b, "preserve_orthography"):
+        members = [backend.value, *backend.gates]
+    for b in members:
+        if not b.constrained:
             continue
         b.preserve_orthography = preserve_orthography
         b.respect_existing = respect_existing
@@ -225,17 +220,10 @@ def build_backend(model: str, providers=None, *,
                   preserve_orthography: bool | None = None,
                   respect_existing: bool | None = None,
                   allow_restoration: bool | None = None):
-    """Build (or fetch from cache) the backend for *model*.
+    """The cached backend for *model*, or a fresh one for non-default constraints.
 
-    A constraint left at ``None`` takes its default on the models that support
-    it: ``preserve_orthography`` and ``respect_existing`` on,
-    ``allow_restoration`` off. Setting one on a model whose decoder cannot honour
-    it raises :class:`ValueError`, because a silently ignored flag gives the
-    caller a result they did not ask for.
-
-    Backends are cached and shared, so a caller asking for non-default
-    constraints gets a **fresh, unshared** instance — mutating a shared one would
-    silently change every other caller's decoder.
+    A constraint left at ``None`` takes its default. A constraint set on a model
+    whose decider is not constrained raises :class:`ValueError`.
     """
     shared = _build(model, tuple(providers) if providers else None)
     requested = {
@@ -246,10 +234,8 @@ def build_backend(model: str, providers=None, *,
     flags = [name for name, value in requested.items() if value is not None]
     if not flags:
         return shared
-    # An ensemble's value model chooses the class, so it is the one that must
-    # honour the constraints.
     decider = shared.value if isinstance(shared, _EnsembleBackend) else shared
-    if not hasattr(decider, "preserve_orthography"):
+    if not decider.constrained:
         raise ValueError(
             f"model {model!r} ignores {', '.join(flags)}; these constraints need "
             f"a model that decodes with them: rawi, rawi-v2, rawi-ensemble, their "
