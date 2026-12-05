@@ -72,6 +72,28 @@ the relevant authors below.
   and ported the pure-prediction path (no hints, no taskeen, no sentence
   segmentation) from the Rust `crates/core/src/lib.rs` to Python.
 
+### `catt`
+
+- Author: Abjad AI
+- Source: [`abjadai/catt`](https://github.com/abjadai/catt)
+- License: Apache-2.0
+- What is original: the character transformer, its weights, the tokenizer
+  and the 18-tag scheme.
+- What this project did: exported the encoder-only model as one ONNX file
+  and the encoder-decoder model as two, hosted at
+  [`TigreGotico/catt-diacritizer`](https://huggingface.co/TigreGotico/catt-diacritizer),
+  and copied the tokenizer into `text2tashkeel/_vendor/catt`. Its file
+  `utils.py` carries a BSD notice from the Arabeyes project.
+
+### `shakkala`
+
+- Author: Ahmad Barqawi
+- Source: [`Barqawiz/Shakkala`](https://github.com/Barqawiz/Shakkala)
+- License: MIT
+- What is original: the model, its weights and the two vocabularies.
+- What this project did: exported version 3 to ONNX, hosted at
+  [`TigreGotico/shakkala-diacritizer`](https://huggingface.co/TigreGotico/shakkala-diacritizer).
+
 ### `rawi-fasih`
 
 - Author: Riad Assoum
@@ -116,7 +138,8 @@ meet the GPL-3.0 terms.
 
 If you use this project in research or a product, credit the model authors
 above: TigreGotico for the rawi family, Zain Mahmood for `bilstm`,
-Musharraf Omer for `libtashkeel`, Riad Assoum for `rawi-fasih`, and
+Musharraf Omer for `libtashkeel`, Abjad AI for `catt`, Ahmad Barqawi for
+`shakkala`, Riad Assoum for `rawi-fasih`, and
 PlanetBlindTech for `barq`.
 
 ---
