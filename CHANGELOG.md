@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.0a2](https://github.com/TigreGotico/text2tashkeel/tree/2.0.0a2) (2026-12-05)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/2.0.0a1...2.0.0a2)
+
+**Merged pull requests:**
+
+- docs: complete docs from the code and the committed results [\#69](https://github.com/TigreGotico/text2tashkeel/pull/69) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [2.0.0a1](https://github.com/TigreGotico/text2tashkeel/tree/2.0.0a1) (2026-12-05)
 
 [Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/1.5.4a2...2.0.0a1)
