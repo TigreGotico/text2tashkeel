@@ -1,8 +1,20 @@
 # Changelog
 
+## [1.5.4a1](https://github.com/TigreGotico/text2tashkeel/tree/1.5.4a1) (2026-12-05)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/1.5.3a1...1.5.4a1)
+
+**Merged pull requests:**
+
+- fix: bilstm runs a long input in windows [\#59](https://github.com/TigreGotico/text2tashkeel/pull/59) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.5.3a1](https://github.com/TigreGotico/text2tashkeel/tree/1.5.3a1) (2026-12-05)
 
-[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/1.5.1a1...1.5.3a1)
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/1.5.2a1...1.5.3a1)
+
+## [1.5.2a1](https://github.com/TigreGotico/text2tashkeel/tree/1.5.2a1) (2026-12-05)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/1.5.1a1...1.5.2a1)
 
 **Merged pull requests:**
 
