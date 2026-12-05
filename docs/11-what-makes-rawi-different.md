@@ -81,10 +81,13 @@ letter people never bother to write. rawi is Tool B.
 ### What it looks like
 
 ```
-Input  (bare, no hamza):   اكرم محمد ابراهيم
-rawi output:               أَكْرَمَ مُحَمَّدٌ إِبْرَاهِيمَ      ← hamzas restored (أ, إ)
-a 15-class diacritizer:    اَكْرَمَ مُحَمَّدٌ اِبْرَاهِيمَ      ← vowels added, but ا stays ا
+Input (bare, no hamza):               اكرم محمد ابراهيم
+rawi with allow_restoration=True:     أَكْرَمَ مُحَمَّدٌ إبْرَاهِيمَ      ← hamzas restored (أ, إ)
+rawi, default:                        اَكْرَمَ مُحَمَّدٌ ابْرَاهِيمَ      ← marks added, the letters stay
 ```
+
+The default call keeps the letters of the input. Pass
+`allow_restoration=True` to `Diacritizer` to get the restored spelling.
 
 On a plain word with no hamza or dagger alef, such as kataba, كتب becomes
 كَتَبَ, the two agree. They diverge exactly where hamza or the silent

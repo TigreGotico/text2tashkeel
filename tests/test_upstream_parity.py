@@ -24,7 +24,7 @@ def test_libtashkeel_matches_readme_example():
 
 def test_rawi_matches_readme_sample():
     # From TigreGotico/rawi model card, "Sample 1" predicted output.
-    d = Diacritizer("rawi")
+    d = Diacritizer("rawi", allow_restoration=True)
     undiacritized = (
         "رواه البخارى فى الصحيح عن ادم بن ابى اياس واخرجه مسلم "
         "من وجهين اخرين عن شعبة ."
