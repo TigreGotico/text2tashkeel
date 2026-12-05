@@ -29,7 +29,8 @@ I §§ 372–374; Ryding, *A Reference Grammar of MSA*, CUP 2005, § 2.4):
    written, so the mark becomes a plain fatḥa and the alif does the rest.
 4. **Long vowels, sukūn and shadda are untouched.** A shadda keeps its
    gemination; only the vowel riding on it goes (``ħaqqun`` → ``ħaqq``).
-5. **Tāʾ marbūṭa** (ة) keeps its preceding vowel and loses its own ending.
+5. **Tāʾ marbūṭa** (ة) keeps its preceding vowel and loses its own ending,
+   tanwīn fatḥ included (``madrasatan`` → ``madrasa``).
 
 ## What this cannot know
 
@@ -83,6 +84,9 @@ LEXICAL_FINAL_VOWEL = frozenset({
     "مُنْذُ", "حَيْثُ", "قَبْلُ", "بَعْدُ",                 # adverbial particles
 })
 
+#: One-letter proclitics (wa-, fa-) that may precede a LEXICAL_FINAL_VOWEL word.
+_PROCLITICS = ("و" + FATHA, "ف" + FATHA)
+
 #: A word is the maximal run of Arabic letters and marks.
 _WORD = re.compile(r"[ء-ٰٟٱ-ۓ]+")
 
@@ -103,6 +107,9 @@ def _pausal_word(word: str) -> str:
     # *before* the alif and so is not among the word's trailing marks at all.
     # Tanwīn only ever occurs word-finally, so this cannot fire mid-word.
     if TANWIN_FATH in word:
+        # Wright, Grammar of the Arabic Language, 3rd ed., II §226, p. 369.
+        if word.endswith("ة" + TANWIN_FATH):
+            return word[:-1]
         return word.replace(TANWIN_FATH, FATHA)
 
     marks = _TRAILING_MARKS.search(word)
@@ -113,7 +120,9 @@ def _pausal_word(word: str) -> str:
     stem = word[: marks.start()]
 
     # A lexical final vowel is part of the word, not an ending — leave it.
-    if word in LEXICAL_FINAL_VOWEL:
+    if word in LEXICAL_FINAL_VOWEL or (
+        word[:2] in _PROCLITICS and word[2:] in LEXICAL_FINAL_VOWEL
+    ):
         return word
 
     # The other two tanwīn go entirely, along with their /n/; and a final short
