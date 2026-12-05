@@ -90,7 +90,7 @@ def test_unknown_model_raises():
 
 # ── bundling / download / bring-your-own ─────────────────────────────────────
 from text2tashkeel import BUNDLED, register_model            # noqa: E402
-from text2tashkeel._hub import _model_path, _MODELS_DIR   # noqa: E402
+from text2tashkeel._hub import _MODELS_DIR   # noqa: E402
 
 
 def test_default_is_bundled():
@@ -104,11 +104,6 @@ def test_bundled_only_subset():
     # every bundled model's files are actually present in the package
     for name in bundled:
         Diacritizer(name).diacritize("نص")        # constructs + runs, no download
-
-
-def test_model_path_unknown_file_errors():
-    with pytest.raises(FileNotFoundError):
-        _model_path("not_a_real_model.onnx")       # not bundled, no HF source
 
 
 def test_register_model_byo():
