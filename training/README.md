@@ -16,8 +16,7 @@ In V1, the **"no-diacritic" class and the padding fill value share index `0`**, 
 the loss is `CrossEntropyLoss(ignore_index=0)`. So padding *and every genuinely-bare
 letter* are excluded from the loss — the model is **never trained to output
 "nothing"**, and it over-marks. Result: great marked-position accuracy
-(DER\* ≈ 3%), poor overall DER (≈ 18%). Full analysis in
-[`../docs/09-combining-models.md`](../docs/09-combining-models.md) §9.5.
+(DER\* ≈ 3%), poor overall DER (≈ 18%). [`../docs/08-models-and-benchmarks.md`](../docs/08-models-and-benchmarks.md) §8.2 shows how `rawi-ensemble` adds a separate where gate.
 
 ## V2 — the fix
 

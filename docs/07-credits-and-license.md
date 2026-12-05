@@ -1,5 +1,13 @@
 # 7. Credits and license
 
+<!-- agent-hint:
+covers: the author, source and licence of each model and of the corpus
+source: text2tashkeel/_hub.py (_HF_SOURCES), text2tashkeel/_external.py, LICENSE
+generated: no
+verify: pytest -q tests/test_docs.py
+see: 08-models-and-benchmarks.md, 12-install-models-cli.md
+-->
+
 `text2tashkeel` bundles models from three projects. The rawi family is
 original research by this project. `bilstm` and `libtashkeel` are
 independent third-party models, re-exported here with credit. Please cite
@@ -7,18 +15,17 @@ the relevant authors below.
 
 ## Original to this project (TigreGotico)
 
-- The rawi models, `rawi-v2` and the two-head `rawi-v3`, by
+- The rawi models, `rawi-v2` and the two-head rawi-v3 network (`rawi-v3-int8`), by
   TigreGotico: an NFD-based BiLSTM diacritizer that restores the hamza and
   the dagger alef alongside the standard marks, trained on a corpus
   aggregated for this work. Mike Hansen provided training compute for
   V2/V3.
-- The where and which split and the flagship: using one model to decide
+- The where and which split and the default model: using one model to decide
   where a mark goes and another to decide which, and the `rawi-ensemble`
   that fuses rawi-v2 (where) and rawi-v3 (which) into a single ONNX graph
-  ([§9](09-combining-models.md)).
-- The analysis: the cross-corpus contamination study against an external transformer
-  baseline
-  ([§10.4](10-benchmark-report.md#104-external-comparison-catt-and-why-cross-corpus-der-is-slippery)).
+  ([§8.2](08-models-and-benchmarks.md#82-the-default-rawi-ensemble)).
+- The analysis: the overlap of the CATT and rawi corpora
+  ([§10.3](10-benchmark-report.md#103-catt-corpus-overlap)).
 - The toolkit: the unified, dependency-light (numpy plus onnxruntime)
   multi-model API, the INT8 quantizations, the documentation, and the
   benchmark harness.

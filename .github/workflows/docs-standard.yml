@@ -1,7 +1,7 @@
 name: Docs Standard
 
 # Checks the docs against the docs standard (DS-6, 6a, 8, 9, 11, 12).
-# Informational: a finding is reported and does not fail the job.
+# A finding fails the job.
 
 on:
   pull_request:
@@ -17,4 +17,5 @@ jobs:
     uses: OpenVoiceOS/gh-automations/.github/workflows/docs-check.yml@dev
     with:
       docs_standard: true
+      fail_on_standard: true
     secrets: inherit

@@ -1,0 +1,49 @@
+# For agents
+
+<!-- agent-hint:
+covers: the code layout, the test command, the pitfalls of this repository
+source: text2tashkeel/, tests/, benchmarks/
+generated: no
+verify: pytest -q tests
+see: 05-api-reference.md, 14-regression-suite.md
+-->
+
+This page is for a person or an agent that changes the code of text2tashkeel.
+
+## Layout
+
+| Path | Content |
+| :--- | :--- |
+| `text2tashkeel/__init__.py` | `Diacritizer`, `diacritize`, and the public names in `__all__`. |
+| `text2tashkeel/_registry.py` | The 11 model names, `DEFAULT_MODEL`, `BUNDLED`, `EXTERNAL`, `UNCONSTRAINED`, `register_model` and its `arch` values, and the constraint flags. |
+| `text2tashkeel/_hub.py` | The `_Backend` base class, the model file paths, the Hugging Face sources, and the onnxruntime session (`TT_ORT_THREADS`). |
+| `text2tashkeel/_rawi.py` | The rawi backends: single head, two heads, and the stitched graph of `rawi-ensemble` and `rawi-fasih`. |
+| `text2tashkeel/_baselines.py` | The backends of `bilstm`, `libtashkeel`, `shakkala-int8`, `catt-int8` and `catt-ed-int8`. |
+| `text2tashkeel/_external.py` | The GPL-3.0 downloads from GitHub (`rawi-fasih`, `barq`) at a pinned commit, with a sha256 check. |
+| `text2tashkeel/orthography.py` | The constraint decoder: which classes a letter can take. |
+| `text2tashkeel/waqf.py` | `pausal`. |
+| `benchmarks/suite.py`, `benchmarks/sets.py` | The scorer and the listed regression sets. |
+| `benchmarks/results/` | The committed result files that the docs tables read. |
+| `benchmarks/scoreboard.py` | Reads the result files and draws the docs figures. |
+
+## Tests
+
+```bash
+pip install -e ".[test]"
+pytest -q tests
+```
+
+`tests/test_docs.py` runs the `# 'value'` examples of the docs and compares each table after a `<!-- results: ... -->` marker with `benchmarks/results/`. After a change to a result file, run `python benchmarks/scoreboard.py` and commit the figures.
+
+## Pitfalls
+
+- Give one sentence to each call. The models do not support padded batches; [Inference pipeline](04-inference-pipeline.md#batching) tells why.
+- Two caches hold the model files: the Hugging Face cache (`HF_HOME`) for the `hf` names, and `~/.cache/text2tashkeel/` for `rawi-fasih` and `barq`. A file in your own cache hides a download failure that a clean CI runner sees. A test run with a private or empty `HF_HOME` downloads each `hf` model again, and fails with no network.
+- `bilstm` is not in the wheel. It needs the `hf` extra.
+- No WikiNews or Tanzil sentence text goes into the repository, the docs, an issue or a pull request: give scores and counts only. Their licences do not permit a copy here. The scorer downloads these sets at a pinned address.
+- A model in `UNCONSTRAINED` can change a letter. A constraint flag on it raises `ValueError`.
+- Each set in `benchmarks/sets.py` is a regression set. Give its `in_rawi_training` note with each score.
+
+---
+
+[← Score a model on a regression set](14-regression-suite.md) · [Home](index.md)

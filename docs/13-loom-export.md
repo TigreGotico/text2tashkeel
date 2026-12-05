@@ -1,6 +1,13 @@
 # Run rawi-ensemble in loom
 
-<!-- agent-hint: tools/loom holds the exporter, the host harness and the parity check. tests/test_export_rawi_loom.py skips when loom-exporter is not installed. The export uses the projected sweep of loom.cpp ADR-144 (`loom.run_bi_recurrent_pair_and_retain`), which the engine has from 1.0.0. -->
+<!-- agent-hint:
+covers: the loom GGUF export of rawi-ensemble, the host harness, the parity check
+source: tools/loom/
+generated: no
+verify: pytest -q tests
+see: 08-models-and-benchmarks.md
+note: tools/loom holds the exporter, the host harness and the parity check. tests/test_export_rawi_loom.py skips when loom-exporter is not installed. The export uses the projected sweep of loom.cpp ADR-144 (`loom.run_bi_recurrent_pair_and_retain`), which the engine has from 1.0.0.
+-->
 
 [loom.cpp](https://github.com/loom-ai-org/loom.cpp) runs a model from one GGUF file that holds the graphs, the weights and a Lua driver. `tools/loom/` exports `rawi-ensemble` (rawi-v2 decides where a mark goes, the rawi-v3 value head decides which mark) to that format, builds a small host program, and checks the result against the ONNX models.
 

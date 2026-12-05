@@ -1,5 +1,13 @@
 # 4. Inference pipeline (string in, string out)
 
+<!-- agent-hint:
+covers: the path from a string to a vowelled string, the ONNX contract, batching, INT8
+source: text2tashkeel/_rawi.py, text2tashkeel/_hub.py
+generated: no
+verify: pytest -q tests/test_docs.py
+see: 05-api-reference.md, 03-architecture.md
+-->
+
 This page traces the exact path a sentence takes through the library, names
 the tensor shapes, and explains two practical points: batching and INT8.
 
@@ -29,7 +37,7 @@ return nfc(out)                                       # ⑤ recompose to NFC
 
 `N` is the number of base characters, and `C` is the class count (75 for
 rawi, 15 for bilstm). There is one prediction per base character, so the
-alignment never drifts. The flagship `rawi-ensemble` follows the same shape
+alignment never drifts. The default `rawi-ensemble` follows the same shape
 with one extra wrinkle: its ONNX returns the already-gated class directly
 (output `gated_cls`), so step 3 is one `session.run` over the fused graph.
 
@@ -69,47 +77,27 @@ The rule:
 See [`examples/05_batch_safely.py`](../examples/05_batch_safely.py) for the
 safe pattern.
 
-## 4.4 INT8, and why the default is INT8 {#int8}
+## 4.4 INT8 {#int8}
 
-Every bundled model is INT8, and so is the default `rawi-ensemble`. INT8
-stores weights as 8-bit integers instead of 32-bit floats, about 4 times
-smaller and a bit faster to load, produced by dynamic quantization.
+The three models in the wheel are INT8: `rawi-ensemble`, `rawi-v2-int8` and `rawi-v3-int8`. INT8 keeps the weights as 8-bit integers, not 32-bit floats. The files are about 4 times smaller. Dynamic quantization makes them.
 
-Whether INT8 costs accuracy depends on the architecture:
-
-| Model | fp32 → INT8 DER | verdict |
-|-------|-----------------|---------|
-| rawi-v2 / rawi-v3 (no attention) | about no change (for example 2.29% → about 2.30%) | lossless |
-| bilstm (BiLSTM + attention) | 4.95% → 12.89% | lossy — attention matmuls are quant-sensitive |
-
-So the flagship and the rawi singles ship and run as INT8 with no accuracy
-penalty. That is why the wheel can be small and accurate at the same time.
-Only `bilstm` pays a cost for INT8. Its fp32 form is the one to use for that
-model. See [§8.4](08-models-and-benchmarks.md#quantization-is-architecture-dependent)
-for details and the [benchmark report](10-benchmark-report.md) for full
-per-model numbers.
+The registry keeps the INT8 form of a model only when its strict DER is within 0.05 points of the fp32 form. The rawi networks have no attention and meet this rule. The attention layers of `bilstm` lose accuracy under INT8, so the registry has only the fp32 `bilstm`.
 
 ```python
 from text2tashkeel import Diacritizer
-Diacritizer()                  # rawi-ensemble — INT8, 2.03% DER, the default
-Diacritizer("rawi-v2-int8")    # lean single INT8 model
+Diacritizer()                  # rawi-ensemble, INT8, the default
+Diacritizer("rawi-v2-int8")    # one INT8 network, the smallest file
 ```
 
-## 4.5 Metrics, defined {#metrics}
+## 4.5 Metrics {#metrics}
 
-The benchmarks report (lower is better):
+The scores use these metrics (lower is better):
 
-- DER (Diacritic Error Rate): over all base characters, the fraction whose
-  predicted mark differs from the gold mark.
-- DER\*: the same, restricted to characters that carry a mark in the gold
-  text. This is stricter; see
-  [§8.3](08-models-and-benchmarks.md#83-two-error-rates-because-der-is-ambiguous).
-- WER (Word Error Rate): the fraction of whitespace-separated words with at
-  least one wrong mark.
+- Strict DER (Diacritic Error Rate): the Arabic letters whose marks differ from the gold marks, divided by all Arabic letters.
+- Sukun-free DER: the same, but a sukun and no mark are equal. See [§8.4](08-models-and-benchmarks.md#84-strict-and-sukun-free-der).
+- WER (Word Error Rate): the words with one or more wrong letters, divided by all words.
 
-All these compare marks per base character after NFC normalization, with
-shadda reordered to lead in compounds, so two visually identical strings
-score as equal. See [`benchmarks/benchmark.py`](../benchmarks/benchmark.py).
+The order of shadda and vowel on a letter does not matter. [Score a model on a regression set](14-regression-suite.md#how-a-letter-is-scored) gives each rule.
 
 ---
 [← Architecture](03-architecture.md) · [Home](index.md) · [Next →](05-api-reference.md)

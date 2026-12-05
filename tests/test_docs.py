@@ -1,8 +1,6 @@
 """The docs match the code: figure data and the printed values of examples."""
 import ast
-import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -12,19 +10,6 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = sorted([ROOT / "README.md", *(ROOT / "docs").glob("*.md")])
 #: `expr  # 'value'`: an example line whose comment is the repr of its result
 EXAMPLE = re.compile(r"^(?P<expr>\S.*?)\s+#\s+(?P<want>(['\"\[(]).*?\3|\[.*?\]|\(.*?\)|-?\d+|None|True|False)(\s|$)")
-
-
-@pytest.mark.parametrize("script", [p for p in sorted((ROOT / "docs" / "images").glob("plot_*.py")) if p.name != "plot_style.py"], ids=lambda p: p.name)
-def test_figure_data_matches_the_result_file(script, tmp_path):
-    stem = re.search(r'parent / "([^"]+)"', script.read_text(encoding="utf-8"))[1]
-    committed = script.with_name(f"{stem}.json")
-    before = committed.read_bytes()
-    try:
-        subprocess.run([sys.executable, str(script)], check=True,
-                       env={**os.environ, "DOCS_FIGURES_DATA_ONLY": "1"})
-        assert committed.read_bytes() == before, f"rerun plot_{stem}: {committed.name} is stale"
-    finally:
-        committed.write_bytes(before)
 
 
 def _example(line):
@@ -66,46 +51,57 @@ def test_example_prints_its_comment(page, blocks):
         exec(compile("\n".join(lines), page, "exec"), namespace)  # noqa: S102 - runs the docs examples
 
 
-def _results():
-    """model → every (DER, DER*, WER) triple in benchmarks/results_*.txt, as printed."""
-    rows = {}
-    for path in (ROOT / "benchmarks").glob("results_*.txt"):
-        for line in path.read_text(encoding="utf-8").splitlines():
-            m = re.match(r"(\S+)\s+([0-9.]+)%\s+([0-9.]+)%\s+([0-9.]+)%", line)
-            if m:
-                rows.setdefault(m[1], set()).add((m[2], m[3], m[4]))
-    return rows
+sys.path.insert(0, str(ROOT / "benchmarks"))
+import scoreboard  # noqa: E402
 
 
-def test_benchmark_table_cells_come_from_results():
-    results = _results()
-    checked = 0
+def _tables(marker):
+    """(page, rows) of each table after `<!-- results: marker -->`; a row is a list of cells."""
     for page in DOCS:
-        for line in page.read_text(encoding="utf-8").splitlines():
-            m = re.match(r"\| `([^`]+)`†? \| ([0-9.]+)% \| ([0-9.]+)% \| ([0-9.]+)% \|", line)
-            if m:
-                checked += 1
-                assert (m[2], m[3], m[4]) in results.get(m[1], set()), \
-                    f"{page.name}: {m[1]} {m[2]}/{m[3]}/{m[4]} is not a row of benchmarks/results_*.txt"
-    assert checked >= 13
+        text = page.read_text(encoding="utf-8")
+        for block in re.findall(rf"<!-- results: {marker} -->\n\n((?:\|.*\n)+)", text):
+            rows = [[c.strip() for c in line.strip().strip("|").split("|")] for line in block.splitlines()]
+            yield page.name, rows[0], rows[2:]
 
 
-def _model_bytes(name):
-    """On-disk bytes of one model name; a combination adds up its parts."""
-    total = 0
-    for part in name.split("+"):
-        stem = "rawi_ensemble.int8" if part == "rawi-ensemble" else (
-            part.removesuffix("-int8").replace("-", "_") + (".int8" if part.endswith("-int8") else ""))
-        total += (ROOT / "text2tashkeel" / "models" / f"{stem}.onnx").stat().st_size
-    return total
-
-
-def test_benchmark_table_sizes_are_the_model_files():
+def test_der_by_set_tables_come_from_the_result_files():
+    runs = scoreboard.runs()
     checked = 0
+    for page, header, rows in _tables("der-by-set"):
+        models = [h.strip("`") for h in header[3:-1]]
+        for row in rows:
+            name = row[0].strip("`")
+            record = runs[name, models[0]]
+            assert row[1] == f"{record['set']['sentences']:,}", f"{page}: {name} sentences"
+            assert row[2] == record["set"]["in_rawi_training"], f"{page}: {name} training note"
+            for model, cell in zip(models, row[3:-1]):
+                assert cell == f"{runs[name, model]['der']['value'] * 100:.2f}", f"{page}: {name} {model}"
+            lowest = min(scoreboard.MODELS, key=lambda m: runs[name, m]["der"]["value"])
+            assert row[-1] == f"`{lowest}`", f"{page}: {name} lowest is {lowest}"
+            checked += 1
+    assert checked >= len(scoreboard.SETS)
+
+
+def test_model_rows_come_from_the_result_files():
+    rows_by_model = scoreboard.model_rows()
+    checked = 0
+    for page, header, rows in _tables("model-rows"):
+        assert header[1:6] == ["Set", "Strict DER %", "Sukun-free DER %", "WER %", "MB"], page
+        for row in rows:
+            want = rows_by_model[row[0].strip("`")]
+            label = "all 10,257" if want["set"] == "ours-test-sample" else f"first {int(want['sentences']):,}"
+            assert row[1] == label, f"{page}: {row[0]} set"
+            got = [f"{want[k]:.2f}" for k in ("der_pct", "der_sukun_free_pct", "wer_pct")] + [f"{want['mb']:.1f}"]
+            assert row[2:6] == got, f"{page}: {row[0]} {row[2:6]} is not {got}"
+            checked += 1
+    assert checked >= len(rows_by_model)
+
+
+def test_default_der_sentence_comes_from_its_file():
+    record = scoreboard.runs()["ours-test-sample", "rawi-ensemble"]
+    sentence = f"`rawi-ensemble` has a strict DER of {record['der']['value'] * 100:.2f}% on `ours-test-sample`"
+    pages = [p.name for p in DOCS if "`rawi-ensemble` has a strict DER of" in p.read_text(encoding="utf-8")]
+    assert pages
     for page in DOCS:
-        for line in page.read_text(encoding="utf-8").splitlines():
-            m = re.match(r"\| `([^`]+)`†? \|.*\| ([0-9.]+) MB \|$", line)
-            if m:
-                checked += 1
-                assert f"{_model_bytes(m[1]) / 1e6:.1f}" == m[2], f"{page.name}: {m[1]} is not {m[2]} MB on disk"
-    assert checked >= 6
+        for found in re.findall(r"`rawi-ensemble` has a strict DER of [^%]*% on `[^`]+`", page.read_text(encoding="utf-8")):
+            assert found == sentence, f"{page.name}: {found}"
