@@ -46,6 +46,9 @@ def test_output_keeps_every_character(model, text):
 
 
 def test_ensemble_keeps_its_gate_on_a_symbol():
-    d = Diacritizer("bilstm-int8+rawi-int8")
-    plain = d.diacritize("قرأت كتب")
-    assert d.diacritize("قرأت كتب 📚") == plain + " 📚"
+    # The gate removes marks that the value model alone writes on this sentence.
+    text = "ذهب الولد إلى المدرسة 📚"
+    gated = Diacritizer("bilstm-int8+rawi-int8").diacritize(text)
+    alone = Diacritizer("rawi-int8").diacritize(text)
+    assert alone.startswith("ذَهَبَ")
+    assert gated.startswith("ذهب ") and gated.endswith(" 📚")
