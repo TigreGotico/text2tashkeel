@@ -1,162 +1,115 @@
-# 8. Models & benchmarks
+# 8. Models and benchmarks
 
-`text2tashkeel` is a **utility for lightweight Arabic diacritization** — a single
-tiny API over a set of interchangeable ONNX models. You pick the model
-(or gated ensemble) that fits your accuracy/speed/size budget; the tokenization,
-normalization, and decoding are handled for you. This page explains how the
-bundled models differ and how they score — and, just as importantly,
-**why those scores must be read with care.**
+<!-- agent-hint:
+covers: the 11 registry names, the stitched default rawi-ensemble, the summary scores, known limits
+source: text2tashkeel/_registry.py, text2tashkeel/_rawi.py, benchmarks/results/, benchmarks/scoreboard.py
+generated: no; the tables after a results marker must equal benchmarks/results/ (tests/test_docs.py)
+verify: pytest -q tests/test_docs.py
+see: 10-benchmark-report.md, 14-regression-suite.md, 05-api-reference.md
+-->
 
-## 8.1 The bundled models
+text2tashkeel has one API over eleven diacritization models. This page tells what each model is, how the default model works, and what the scores show.
 
-Nine **base models** (3 independent projects + INT8 quants):
+## 8.1 The models
 
-| Name | Size | Architecture | Origin |
-|------|------|--------------|--------|
-| **`rawi-v2`** | ~9.7 MB | BiLSTM, 75-class (NFD); calibrated single model | [TigreGotico/rawi](https://huggingface.co/TigreGotico/rawi) |
-| **`rawi-v2-int8`** | ~2.5 MB | same, INT8 (lossless) — lean single model | quantized here |
-| **`rawi-v3`** | ~9.8 MB | two-head: presence (WHERE) + value (WHICH) | [TigreGotico/rawi-v3](https://huggingface.co/TigreGotico/rawi-v3) |
-| **`rawi-v3-int8`** | ~2.5 MB | same, INT8 (lossless) | quantized here |
-| `bilstm` | ~18 MB | BiLSTM + Bahdanau attention | [Z-Mahmood](https://github.com/Z-Mahmood/arabic-diacritizer-public-release) |
-| `bilstm-int8` | ~4.5 MB | same, INT8-quantized | quantized here |
-| `rawi` | ~9.8 MB | BiLSTM V1, 73-class (over-marks) | [TigreGotico/rawi](https://huggingface.co/TigreGotico/rawi) |
-| `rawi-int8` | ~2.5 MB | same, INT8 (lossless) | quantized here |
-| `libtashkeel` | ~4.8 MB | char+hint encoder, length-masked | [mush42/libtashkeel](https://github.com/mush42/libtashkeel) |
+| Name | Architecture | In the wheel | Constraint decoder | Origin |
+| :--- | :--- | :--- | :--- | :--- |
+| `rawi-ensemble` | rawi-v2 network decides where, rawi-v3 value head decides which; one INT8 ONNX graph | yes | yes | TigreGotico, [`TigreGotico/rawi-ensemble`](https://huggingface.co/TigreGotico/rawi-ensemble) |
+| `rawi-v2` | BiLSTM, 75 classes over NFD | no (Hugging Face, `hf` extra) | yes | TigreGotico, [`TigreGotico/rawi-v2`](https://huggingface.co/TigreGotico/rawi-v2) |
+| `rawi-v2-int8` | `rawi-v2`, INT8 | yes | yes | quantized from `rawi-v2` |
+| `rawi-v3-int8` | BiLSTM with a presence head (where) and a value head (which), INT8 | yes | no | quantized from [`TigreGotico/rawi-v3`](https://huggingface.co/TigreGotico/rawi-v3) |
+| `bilstm` | BiLSTM with Bahdanau attention | no (Hugging Face, `hf` extra) | no | Zain Mahmood, MIT |
+| `libtashkeel` | character and hint encoder | no (Hugging Face, `hf` extra) | no | Musharraf Omer, MIT |
+| `shakkala-int8` | Shakkala v3, three BiLSTM layers, INT8 | no (Hugging Face, `hf` extra) | no | Ahmad Barqawi, MIT |
+| `catt-int8` | CATT encoder-only character transformer, INT8 | no (Hugging Face, `hf` extra) | no | Abjad AI, Apache-2.0 |
+| `catt-ed-int8` | CATT encoder and decoder, INT8 | no (Hugging Face, `hf` extra) | no | Abjad AI, Apache-2.0 |
+| `rawi-fasih` | rawi-v3 with more training on modern text, stitched | no (GitHub, no extra) | yes | Riad Assoum, GPL-3.0 |
+| `barq` | native library: statistical decoder and a small neural model | no (GitHub, no extra) | no | PlanetBlindTech, GPL-3.0 |
 
-plus gated ensembles named `gate(+gate)+value` (last model = value, decides *which*
-mark; the rest are gates, decide *where*) — including the flagship default
-**`rawi-ensemble`** (rawi-v2 gates, rawi-v3 values, stitched into one ONNX).
-See [§9](09-combining-models.md) for how gating works and the
-[**full report (§10)**](10-benchmark-report.md) for everything scored.
+`text2tashkeel.BUNDLED` holds the names in the wheel, `EXTERNAL` the names that download from GitHub, and `UNCONSTRAINED` the names with no constraint decoder. [Credits and license](07-credits-and-license.md) gives each source.
 
-The single models are **not** one model trained several times — they come from
-three independent projects with different tokenizers, label schemes,
-normalization, and training data, so they legitimately disagree on hard words.
-Full attribution is on the [credits page](07-credits-and-license.md).
+A model with a constraint decoder keeps each letter of the input by default. A model in `UNCONSTRAINED` can change a letter, for example `آ` to `أ`, and a constraint flag on it raises `ValueError`. See the [API reference](05-api-reference.md#diacritizer).
 
-**The rawi family:**
+The attention memory of `bilstm` grows with the square of the input length. text2tashkeel runs an input of at most 400 characters in one call. It splits a longer input after white space into parts of at most 300 characters, and runs the model on each part with up to 100 characters of context on each side.
 
-- **`rawi` (V1)** — a value model: a one-line training bug (its null-mark class
-  shares the padding index the loss ignores) means it is scored only on marked
-  positions, so it predicts the right mark (best DER\*) but marks nearly everywhere
-  (over-marks). `rawi-v2` fixes it; V1 stays useful as an ensemble value model. See
-  [§9.3](09-combining-models.md#93-why-rawi-v1-over-marks) for the full story.
-- **`rawi-v2`** — calibrated single model: **2.29% DER / 8.33% WER** on the full
-  test split. `rawi-v2-int8` (2.5 MB) is the lean single-model option.
-- **`rawi-v3`** — two-head architecture (presence head = WHERE, value head = WHICH);
-  value head achieves **2.92% DER\***.
-- **`rawi-ensemble`** — flagship and default: rawi-v2 gates, rawi-v3 values, single
-  stitched ONNX; **2.04% DER / 7.5% WER**. See
-  [§9.6](09-combining-models.md#96-the-rawi-family-and-the-flagship) for the full
-  family picture.
+## 8.2 The default: `rawi-ensemble`
 
-```python
-from text2tashkeel import Diacritizer, available_models
-available_models()                       # the current set; grows over time
-Diacritizer().diacritize("بسم الله الرحمن الرحيم")              # default rawi-ensemble (2.04%)
-Diacritizer("rawi-v2-int8").diacritize("بسم الله الرحمن الرحيم")  # lean single model
+A diacritizer makes two decisions for each letter: where a mark goes (mark or no mark), and which mark it is. `rawi-ensemble` gives each decision to a different network:
+
+- The rawi-v2 network decides where. Where it predicts no mark, the letter gets no mark.
+- The value head of the rawi-v3 network decides which mark goes on each other letter.
+
+The two networks use one vocabulary, so [`tools/build_ensemble_v2v3_onnx.py`](../tools/build_ensemble_v2v3_onnx.py) joins them into one ONNX graph with one input:
+
+```
+input → [ rawi-v2 → argmax ]            ─(≠0 ? mark : 0)─┐
+                                                          ├→ gated_cls
+input → [ rawi-v3 → value head → argmax ] ───────────────┘
 ```
 
-## 8.2 ⚠️ The contamination caveat — read this before the numbers
+Any onnxruntime (web, C++, Rust, mobile) runs the graph with no gate code of its own. The host code changes text to ids and classes to marks, because ONNX has no Unicode normalization. The graph runs two LSTM branches for each sentence, so `rawi-v2-int8` is faster. [Run rawi-ensemble in loom](13-loom-export.md) exports the same graph to a loom GGUF.
 
-The benchmark corpus,
-[`TigreGotico/arabic_diacritized_text`](https://huggingface.co/datasets/TigreGotico/arabic_diacritized_text),
-is an **aggregate of many public diacritized-Arabic sources** (Tashkeela and
-others). Critically:
+`rawi-ensemble` is the default because it works offline from the Apache-2.0 wheel on each platform. `barq` and `rawi-fasih` are GPL-3.0 and are not in the wheel, and `barq` is a native library for two platforms.
 
-> **The asymmetry actually favours the *other* models, not rawi.**
-> `rawi`/`rawi-v2` were trained only on the **train** split and **never saw
-> `test.txt`** — the test set is provably held out for them. The training data of
-> the external models is not known (CATT trains on its own released `dataset.zip`;
-> others vary). Since this corpus aggregates well-known public sources, those models
-> *may* have test sentences in their training data — which would **inflate their
-> scores**, not rawi's. If anything, **rawi competes here with a handicap**, and
-> any contamination bias runs *against* it, not for it.
+## 8.3 Scores
 
-The overlap is measured in §10.5: 1.7% of the test appears in rawi-v2's train
-vs 5.1% in CATT's train — rawi-v2 is the *less*-exposed model on this set. The
-more important finding is that **bare-sentence overlap is not label memorization**:
-rawi-v2 scores the same on a 72%-overlapping set as on a 0%-overlapping one,
-because the same skeleton is vocalized differently across sources. The real driver
-of these numbers is **distribution match, not sentence contamination.** Consequences:
+`rawi-ensemble` has a strict DER of 2.60% on `ours-test-sample` (10,257 sentences). That set comes from the rawi training corpus, so the value measures fit to that corpus. The source is [`benchmarks/results/ours-test-sample__rawi-ensemble__1.3.0a1__b082d8f1.json`](../benchmarks/results/ours-test-sample__rawi-ensemble__1.3.0a1__b082d8f1.json).
 
-- **Absolute DER measures fit to *this* corpus's style/convention.** Real-world DER
-  on unseen, out-of-domain text (dialect, novel prose, a different editorial
-  convention) will be higher for all models — see the cross-corpus split in §10.5.
-- **rawi-v2's win here is a "best on the broad aggregate" claim**, not a universal
-  one. On CATT's own narrow test it's CATT that dominates; each model wins on its
-  home distribution.
-- A genuinely neutral comparison needs a test set that is *no* model's home turf,
-  scored with one convention — an open problem, detailed in
-  [§10.5](10-benchmark-report.md#105-external-comparison--catt-and-why-cross-corpus-der-is-slippery).
+Each set is a regression set. The column "In rawi training" tells if the rawi training corpus holds the set (`yes`, `partly` or `no`). `rawi-ensemble` has the lowest strict DER only on `ours-test-sample`, its own corpus. On each other set, a model from outside rawi has the lowest strict DER:
 
-## 8.3 Two error rates, because "DER" is ambiguous
+<!-- results: der-by-set -->
 
-Different projects define their headline number differently, so two metrics are
-computed identically for **every** model:
+| Set | Sentences | In rawi training | `rawi-ensemble` | `barq` | Lowest |
+| :--- | ---: | :--- | ---: | ---: | :--- |
+| `ours-test-sample` | 10,257 | yes | 2.60 | 3.62 | `rawi-ensemble` |
+| `catt-gt` | 742 | no | 10.39 | 9.56 | `barq` |
+| `wikinews-2024` | 356 | no | 10.54 | 8.91 | `barq` |
+| `wikinews-2024-any-reference` | 356 | no | 9.63 | 8.08 | `barq` |
+| `wikinews-2014` | 393 | partly | 5.22 | 3.50 | `libtashkeel` |
+| `wikinews-2014-clean` | 274 | no | 5.85 | 3.90 | `libtashkeel` |
+| `clartts-test` | 205 | partly | 9.05 | 5.81 | `barq` |
+| `clartts-test-clean` | 66 | no | 9.24 | 6.76 | `bilstm` |
+| `quran-simple` | 6,236 | no | 11.08 | 6.01 | `bilstm` |
 
-- **DER (all)** — wrong mark fraction over **all** base characters. The strict,
-  standard definition (used by the `bilstm` project). Counts "no mark" positions,
-  which are easy, so this number looks low.
-- **DER\* (marked)** — wrong mark fraction over **only** the characters that carry
-  a mark in the gold text. This mirrors `rawi`'s training metric
-  (`mask = diacritics != 0`) and is much stricter per-position. A model can have a
-  low DER but a high DER\* if it mostly errs *on the hard, marked positions*.
+The values are strict DER in percent; "Lowest" compares the six models of the [benchmark report](10-benchmark-report.md). `barq` has a lower strict DER than `rawi-ensemble` on each set except `ours-test-sample`.
 
-Reporting both prevents an apples-to-oranges comparison — e.g. `rawi`'s model card
-cites ~2.96% on a *marked-positions* accuracy basis, which is **not** the same
-quantity as strict DER.
+The table below has one row for each name, on `ours-test-sample`. Six names have a suite run on all 10,257 sentences. The other five names have only the registry measurement on the first 1,000 sentences (`catt-ed-int8`: the first 100), from [`benchmarks/results/registry-ours-test-sample.tsv`](../benchmarks/results/registry-ours-test-sample.tsv). Compare rows with the same "Set" value. MB is the sum of the files that the name loads.
 
-(WER — word error rate — is also reported: the fraction of words with any mark
-wrong.)
+<!-- results: model-rows -->
 
-## 8.4 Results
+| Model | Set | Strict DER % | Sukun-free DER % | WER % | MB |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| `rawi-ensemble` | all 10,257 | 2.60 | 2.43 | 8.43 | 4.9 |
+| `rawi-v2-int8` | all 10,257 | 2.85 | 2.68 | 9.13 | 2.5 |
+| `rawi-fasih` | all 10,257 | 2.67 | 2.46 | 8.63 | 9.8 |
+| `barq` | all 10,257 | 3.62 | 2.59 | 12.05 | 6.2 |
+| `bilstm` | all 10,257 | 6.11 | 3.75 | 19.58 | 17.9 |
+| `libtashkeel` | all 10,257 | 8.79 | 6.48 | 27.39 | 4.8 |
+| `rawi-v2` | first 1,000 | 2.76 | 2.62 | 9.00 | 9.8 |
+| `rawi-v3-int8` | first 1,000 | 3.72 | 2.32 | 12.76 | 2.5 |
+| `catt-int8` | first 1,000 | 4.07 | 1.94 | 14.56 | 21.6 |
+| `shakkala-int8` | first 1,000 | 9.24 | 6.68 | 24.89 | 10.1 |
+| `catt-ed-int8` | first 100 | 4.10 | 2.27 | 14.32 | 27.0 |
 
-**The full 16-model table — accuracy, latency, and size on the entire 817k-sentence
-test split — is the [benchmark report (§10)](10-benchmark-report.md), with Pareto
-plots.** Headline: the default **`rawi-ensemble`** (2.04% DER, ~2 ms, 4.9 MB single
-stitched ONNX) is the flagship; **`rawi-v2-int8`** (2.30%, ~1 ms, 2.5 MB) is the
-lean single-model option. **Re-read §8.2 before interpreting.** The rest of this
-page covers two cross-cutting findings.
+![Size and strict DER of the 11 names on ours-test-sample](images/scoreboard_size.png)
 
-### Quantization is architecture-dependent
+[`benchmarks/scoreboard.py`](../benchmarks/scoreboard.py) draws the figure from the result files. [Score a model on a regression set](14-regression-suite.md) defines each metric.
 
-INT8 dynamic quantization is **not** uniformly lossy — it depends on the model:
+## 8.4 Strict and sukun-free DER
 
-| Model | fp32 → int8 DER | verdict |
-|-------|-----------------|---------|
-| `rawi` (plain BiLSTM, no attention) | 18.34% → **18.33%** | **lossless** — and the ensemble with `rawi-int8` matches fp32 (3.99% full-test) |
-| `bilstm` (BiLSTM + **attention**) | 4.95% → **12.89%** | lossy — attention matmuls are quant-sensitive |
+- Strict DER counts each letter whose marks differ from the gold marks.
+- Sukun-free DER counts a sukun and no mark as the same. Sets differ in where they write the sukun, so this value compares models across conventions.
 
-So `rawi-int8` is a **free 9.8 → 2.5 MB win** (use it as the ensemble's value model
-for a smaller footprint at no accuracy cost); `bilstm-int8` only when size truly
-trumps accuracy. The external **CATT** transformer also quantizes cleanly — its EO
-encoder shrinks 78 → 21.6 MB and runs *faster* (49 → 72 sent/s) for a +0.03% DER
-hit — confirming that attention-free LSTMs *and* transformers quantize well, while
-the specific BiLSTM+Bahdanau combo in `bilstm` is the outlier.
+A large gap between the two values shows a model that writes the sukun where the set has no mark, or the opposite. `rawi-v3-int8` and `catt-int8` have this gap on `ours-test-sample`.
 
-The full accuracy/latency/size trade-off (the point of a model-picker utility) is
-laid out with Pareto plots in the [**benchmark report (§10)**](10-benchmark-report.md).
+## 8.5 Known limits
 
-> **External baseline — CATT.** [CATT](https://github.com/abjadai/catt) (a 2024
-> character transformer) was exported to ONNX and benchmarked both on our test
-> (EO: **4.27% DER**) *and* on its own test (EO: **0.35% DER**). The gap is the
-> point: each model is near-best on its home distribution. rawi-v2 leads on the
-> broad aggregate; CATT leads on its narrow classical set; bare-sentence overlap
-> between corpora does **not** transfer as memorization (different vocalization
-> conventions). There is no clean cross-corpus SOTA winner — full analysis with
-> overlap measurements and plots in
-> [§10.5](10-benchmark-report.md#105-external-comparison--catt-and-why-cross-corpus-der-is-slippery).
+- The rawi models remove Quranic marks, the maddah and a mark at the start of the input ([#56](https://github.com/TigreGotico/text2tashkeel/issues/56)).
+- `rawi-ensemble` removes a hamza that the input spells: ئ becomes ي ([#58](https://github.com/TigreGotico/text2tashkeel/issues/58)).
+- A short sentence can get no marks ([#60](https://github.com/TigreGotico/text2tashkeel/issues/60)).
+- A model with no constraint decoder can change the letters of the input in the default call ([#53](https://github.com/TigreGotico/text2tashkeel/issues/53)).
+- `pausal` keeps the final vowel of هُوَ ([#66](https://github.com/TigreGotico/text2tashkeel/issues/66)).
 
-For quick local runs, [`benchmarks/benchmark.py`](../benchmarks/benchmark.py)
-streams a capped sample per split (`--limit N`, or `-1` for everything).
+---
 
-## 8.5 Reproduce
-
-```bash
-pip install -e ".[bench]"
-python benchmarks/quantize.py                         # rebuild the int8 model
-python benchmarks/benchmark.py --limit 15000          # or --limit -1 for full splits
-```
-
-← Back to the [index](index.md).
+[← Credits and license](07-credits-and-license.md) · [Home](index.md) · [Benchmark report →](10-benchmark-report.md)

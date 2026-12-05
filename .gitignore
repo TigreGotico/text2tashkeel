@@ -9,7 +9,6 @@ dist/
 TODO.md
 ROADMAP.md
 # local build artifacts (regenerate via tools/)
-ensemble_bilstm_rawi.onnx
 onnx_models/
 
 # CATT test data (regenerate via benchmarks/filter_catt_test.py)

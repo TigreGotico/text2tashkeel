@@ -1,0 +1,6 @@
+model	set	sentences	der_pct	der_sukun_free_pct	wer_pct	mb	sentences_per_s
+rawi-v2	ours-test-sample-first1000	1000	2.76	2.62	9.00	9.8	173.2
+rawi-v3-int8	ours-test-sample-first1000	1000	3.72	2.32	12.76	2.5	405.0
+shakkala-int8	ours-test-sample-first1000	1000	9.24	6.68	24.89	10.1	2.3
+catt-int8	ours-test-sample-first1000	1000	4.07	1.94	14.56	21.6	65.8
+catt-ed-int8	ours-test-sample-first100	100	4.10	2.27	14.32	27.0	1.3

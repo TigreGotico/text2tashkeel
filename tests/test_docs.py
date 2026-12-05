@@ -1,0 +1,107 @@
+"""The docs match the code: figure data and the printed values of examples."""
+import ast
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+DOCS = sorted([ROOT / "README.md", *(ROOT / "docs").glob("*.md")])
+#: `expr  # 'value'`: an example line whose comment is the repr of its result
+EXAMPLE = re.compile(r"^(?P<expr>\S.*?)\s+#\s+(?P<want>(['\"\[(]).*?\3|\[.*?\]|\(.*?\)|-?\d+|None|True|False)(\s|$)")
+
+
+def _example(line):
+    """(expr, value) when *line* is an example whose comment is a Python literal, else None."""
+    m = EXAMPLE.match(line)
+    if not m:
+        return None
+    try:
+        return m["expr"], ast.literal_eval(m["want"])
+    except (ValueError, SyntaxError):
+        return None
+
+
+def _example_pages():
+    """Pages with example lines; each page's blocks share one namespace, in order."""
+    for page in DOCS:
+        blocks = re.findall(r"```python\n(.*?)```", page.read_text(encoding="utf-8"), re.DOTALL)
+        # Blocks before the first import are code sketches, not runnable examples.
+        first = next((i for i, b in enumerate(blocks) if "import " in b), len(blocks))
+        blocks = [b for b in blocks[first:] if any(_example(line) for line in b.splitlines())]
+        if blocks:
+            yield page.relative_to(ROOT).as_posix(), blocks
+
+
+@pytest.mark.parametrize("page, blocks", list(_example_pages()), ids=lambda v: v if isinstance(v, str) else "")
+def test_example_prints_its_comment(page, blocks):
+    def check(got, want, expr):
+        assert got == want, f"{page}: {expr} gives {got!r}, the comment says {want!r}"
+
+    namespace = {"_check": check}
+    for block in blocks:
+        lines = []
+        for line in block.splitlines():
+            example = _example(line)
+            if example:
+                expr, want = example
+                line = f"_check({expr}, {want!r}, {expr!r})"
+            lines.append(line)
+        exec(compile("\n".join(lines), page, "exec"), namespace)  # noqa: S102 - runs the docs examples
+
+
+sys.path.insert(0, str(ROOT / "benchmarks"))
+import scoreboard  # noqa: E402
+
+
+def _tables(marker):
+    """(page, rows) of each table after `<!-- results: marker -->`; a row is a list of cells."""
+    for page in DOCS:
+        text = page.read_text(encoding="utf-8")
+        for block in re.findall(rf"<!-- results: {marker} -->\n\n((?:\|.*\n)+)", text):
+            rows = [[c.strip() for c in line.strip().strip("|").split("|")] for line in block.splitlines()]
+            yield page.name, rows[0], rows[2:]
+
+
+def test_der_by_set_tables_come_from_the_result_files():
+    runs = scoreboard.runs()
+    checked = 0
+    for page, header, rows in _tables("der-by-set"):
+        models = [h.strip("`") for h in header[3:-1]]
+        for row in rows:
+            name = row[0].strip("`")
+            record = runs[name, models[0]]
+            assert row[1] == f"{record['set']['sentences']:,}", f"{page}: {name} sentences"
+            assert row[2] == record["set"]["in_rawi_training"], f"{page}: {name} training note"
+            for model, cell in zip(models, row[3:-1]):
+                assert cell == f"{runs[name, model]['der']['value'] * 100:.2f}", f"{page}: {name} {model}"
+            lowest = min(scoreboard.MODELS, key=lambda m: runs[name, m]["der"]["value"])
+            assert row[-1] == f"`{lowest}`", f"{page}: {name} lowest is {lowest}"
+            checked += 1
+    assert checked >= len(scoreboard.SETS)
+
+
+def test_model_rows_come_from_the_result_files():
+    rows_by_model = scoreboard.model_rows()
+    checked = 0
+    for page, header, rows in _tables("model-rows"):
+        assert header[1:6] == ["Set", "Strict DER %", "Sukun-free DER %", "WER %", "MB"], page
+        for row in rows:
+            want = rows_by_model[row[0].strip("`")]
+            label = "all 10,257" if want["set"] == "ours-test-sample" else f"first {int(want['sentences']):,}"
+            assert row[1] == label, f"{page}: {row[0]} set"
+            got = [f"{want[k]:.2f}" for k in ("der_pct", "der_sukun_free_pct", "wer_pct")] + [f"{want['mb']:.1f}"]
+            assert row[2:6] == got, f"{page}: {row[0]} {row[2:6]} is not {got}"
+            checked += 1
+    assert checked >= len(rows_by_model)
+
+
+def test_default_der_sentence_comes_from_its_file():
+    record = scoreboard.runs()["ours-test-sample", "rawi-ensemble"]
+    sentence = f"`rawi-ensemble` has a strict DER of {record['der']['value'] * 100:.2f}% on `ours-test-sample`"
+    pages = [p.name for p in DOCS if "`rawi-ensemble` has a strict DER of" in p.read_text(encoding="utf-8")]
+    assert pages
+    for page in DOCS:
+        for found in re.findall(r"`rawi-ensemble` has a strict DER of [^%]*% on `[^`]+`", page.read_text(encoding="utf-8")):
+            assert found == sentence, f"{page.name}: {found}"

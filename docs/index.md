@@ -1,72 +1,47 @@
-# text2tashkeel — documentation
+# text2tashkeel documentation
 
-A zero-to-hero guide to Arabic diacritization and the **lightweight, multi-model
-toolkit** that does it. **No Arabic knowledge is assumed.** Every Arabic example is
-romanized (written in Latin letters) and translated, so you can follow the
-mechanics even if the script looks like decoration to you right now.
+<!-- agent-hint:
+covers: what text2tashkeel is, and a link to each docs page
+source: text2tashkeel/__init__.py, docs/
+generated: no
+verify: python3 check_docs_standard.py --root . (OpenVoiceOS/gh-automations); pytest -q tests/test_docs.py
+see: agents.md, 05-api-reference.md
+-->
 
-## What this library does, in one sentence
+text2tashkeel adds the missing vowel marks (tashkeel) to Arabic text. It has one Python API over eleven diacritization models. The models run on `onnxruntime` with `numpy`; `barq` is a native library. The default model, `rawi-ensemble`, is in the wheel and works offline.
 
-Arabic is normally written without its vowels. `text2tashkeel` reads vowel-less
-Arabic and **puts the missing vowels back** — a **utility for lightweight
-diacritization** that runs on `onnxruntime` (no PyTorch, no internet).
-
+```bash
+pip install --pre text2tashkeel
 ```
-Input :  كتب محمد              ("ktb mhmd"   — bare consonants)
-Output:  كَتَبَ مُحَمَّدٌ        ("kataba muhammadun" — "Muhammad wrote")
-```
-
-That task is called **diacritization**, or *tashkeel* (تشكيل) in Arabic — hence
-the name `text2tashkeel`.
-
-## A model picker, not a single model
-
-The library is a **single tiny API over a set of interchangeable ONNX models** —
-you choose the one that fits your accuracy / speed / size budget, and the
-tokenization and decoding are handled for you. The set spans fast single models
-(`rawi-v2`, `bilstm`, `libtashkeel`, and INT8 variants) and **gated ensembles**
-that combine them for higher accuracy; the flagship default `rawi-ensemble` is one
-such ensemble shipped as a single ONNX. Page
-[8](08-models-and-benchmarks.md) compares accuracy *and speed*; page
-[9](09-combining-models.md) explains the ensembles.
-
-The deep-dive on model internals ([page 3](03-architecture.md)) walks through one
-representative model end to end; the others share the overall shape but differ in
-vocab, labels, and normalization.
-
-## Read in this order
-
-| # | Page | What you'll learn |
-|---|------|-------------------|
-| 1 | [Arabic script 101](01-arabic-script-101.md) | How the writing system works, what the vowel marks are, why they're usually left out. Start here even if you know zero Arabic. |
-| 2 | [The diacritization problem](02-the-diacritization-problem.md) | Why "just add the vowels" is genuinely hard, and why it needs whole-sentence context. |
-| 3 | [Architecture](03-architecture.md) | The neural network, layer by layer: tokenizer → embedding → BiLSTM → per-letter classifier (and the variants). |
-| 4 | [Inference pipeline](04-inference-pipeline.md) | The exact path from a Python string to a diacritized string, including the ONNX tensor shapes and the batching gotcha. |
-| 5 | [API reference](05-api-reference.md) | Every public function and class. |
-| 6 | [Glossary](06-glossary.md) | Quick definitions of every Arabic and ML term used here. |
-| 7 | [Credits & license](07-credits-and-license.md) | Where each model comes from. **Full credit to the original authors.** |
-| 8 | [Models & benchmarks](08-models-and-benchmarks.md) | The bundled models compared — and why the scores need a big asterisk. |
-| 9 | [Combining models](09-combining-models.md) | How gated ensembles split *where* a mark goes from *which* mark it is — and how the flagship combines two models with no retraining. |
-| 10 | [Full benchmark report](10-benchmark-report.md) | All models on the full test set — accuracy vs **latency** vs size, with Pareto plots. The voice-pipeline picker. |
-| 11 | [What makes rawi different](11-what-makes-rawi-different.md) | rawi's distinctive features — a wider task (restores hamza/dagger-alef) and a where/which factorization, not a fancy network. |
-
-## Try it in 30 seconds
 
 ```python
-from text2tashkeel import diacritize
-print(diacritize("بسم الله الرحمن الرحيم"))
-# بِسمِ اللَّهِ الرَّحمَنِ الرَّحِيمِ   ("bismi-llāhi-r-raḥmāni-r-raḥīm")
+from text2tashkeel import Diacritizer
+Diacritizer().diacritize("بسم الله الرحمن الرحيم")   # 'بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ'
 ```
 
-Then open [`examples/`](../examples/README.md) for commented, runnable scripts
-that print the intermediate steps so you can *see* the model thinking.
+The pages do not need Arabic knowledge. Each Arabic example has a romanization and a translation.
 
-## Credit where it's due
+## Pages
 
-The **rawi** family — `rawi` (V1), `rawi-v2`, the two-head `rawi-v3`, and the
-`rawi-ensemble` flagship — is original work by **TigreGotico**: the models, the
-corpus, the gated-ensemble method, and the analysis behind them (Mike Hansen ran the
-V2/V3 training). Two further models are independent third-party work, re-exported
-here with credit: **`bilstm`** (a BiLSTM + Bahdanau-attention diacritizer) by **Zain
-Mahmood**, and **`libtashkeel`** by **Musharraf Omer** — both MIT. See
-[Credits & license](07-credits-and-license.md) for the full breakdown.
+| # | Page | Content |
+| :--- | :--- | :--- |
+| 1 | [Arabic script 101](01-arabic-script-101.md) | The writing system, the vowel marks, and why writers omit them. |
+| 2 | [The diacritization problem](02-the-diacritization-problem.md) | Why the task needs the context of the full sentence. |
+| 3 | [Architecture](03-architecture.md) | The rawi network, layer by layer: tokenizer, embedding, BiLSTM, classifier. |
+| 4 | [Inference pipeline](04-inference-pipeline.md) | The path from a Python string to a vowelled string, the ONNX tensor shapes, and why one sentence goes in each call. |
+| 5 | [API reference](05-api-reference.md) | Each public name, the `Diacritizer` flags, `register_model` and the CLI. |
+| 6 | [Glossary](06-glossary.md) | The Arabic and machine-learning terms of these pages. |
+| 7 | [Credits and license](07-credits-and-license.md) | The source, author and licence of each model. |
+| 8 | [Models and benchmarks](08-models-and-benchmarks.md) | The 11 models, how the default `rawi-ensemble` works, the summary scores and the known limits. |
+| 10 | [Benchmark report](10-benchmark-report.md) | Strict DER of six models on nine regression sets. |
+| 11 | [What makes rawi different](11-what-makes-rawi-different.md) | The 75-class label set that restores the hamza and the dagger alef, and the where and which split. |
+| 12 | [Install, models and CLI](12-install-models-cli.md) | Install options, downloads, the third-party models and the command line. |
+| 13 | [Run rawi-ensemble in loom](13-loom-export.md) | Export `rawi-ensemble` to a loom GGUF and compare it with the ONNX models. |
+| 14 | [Score a model on a regression set](14-regression-suite.md) | The scorer, the listed sets, the metrics and the JSON file. |
+| | [For agents](agents.md) | The code layout, the test command and the pitfalls. |
+
+[`examples/`](../examples/README.md) has scripts that you can run.
+
+---
+
+[Home](index.md) · [Arabic script 101 →](01-arabic-script-101.md)

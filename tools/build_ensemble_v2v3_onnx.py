@@ -2,7 +2,7 @@
 
 rawi-v2 (the gate, decides WHERE) and rawi-v3 (the value head, decides WHICH)
 share the *same* vocab and NFD normalization, so a single token-id sequence feeds
-both — unlike bilstm+rawi (two vocabs → two inputs). The graph is:
+both. The graph is:
 
     input : input (int64 [B,N])   — rawi-tokenized ids (shared)
     output: gated_cls (int64 [B,N]) — v3 value class, zeroed where v2 marks nothing
@@ -26,14 +26,22 @@ import onnx
 import onnxruntime as ort
 from onnx import TensorProto, compose, helper, numpy_helper
 
-from text2tashkeel._models import _MODELS_DIR, _EnsembleBackend
+from text2tashkeel._hub import _model_path
+from text2tashkeel._rawi import _RawiBackend, _RawiV3Backend, _render
+
+
+def _paths(int8: bool) -> tuple[str, str]:
+    """The rawi-v2 gate and the rawi-v3 value model."""
+    if int8:
+        return _model_path("rawi_v2.int8.onnx"), _model_path("rawi_v3.int8.onnx")
+    from huggingface_hub import hf_hub_download
+    return _model_path("rawi_v2.onnx"), hf_hub_download("TigreGotico/rawi-v3", "rawi_v3.onnx")
 
 
 def build(out_path: str, int8: bool = False) -> None:
-    gate_f = "rawi_v2.int8.onnx" if int8 else "rawi_v2.onnx"
-    val_f = "rawi_v3.int8.onnx" if int8 else "rawi_v3.onnx"
-    g = compose.add_prefix(onnx.load(_MODELS_DIR / gate_f), prefix="g_")
-    v = compose.add_prefix(onnx.load(_MODELS_DIR / val_f), prefix="v_")
+    gate_f, val_f = _paths(int8)
+    g = compose.add_prefix(onnx.load(gate_f), prefix="g_")
+    v = compose.add_prefix(onnx.load(val_f), prefix="v_")
     merged = compose.merge_models(g, v, io_map=[])     # parallel union (g_input, v_input)
     graph = merged.graph
 
@@ -64,9 +72,16 @@ def build(out_path: str, int8: bool = False) -> None:
 
 
 def verify(out_path: str, int8: bool = False) -> None:
-    gate, value = ("rawi-v2-int8", "rawi-v3-int8") if int8 else ("rawi-v2", "rawi-v3")
-    ref = _EnsembleBackend([gate], value, "any")   # the Python ensemble
-    val = ref.value                                 # rawi-v3 backend (vocab + i2d)
+    gate_f, val_f = _paths(int8)
+    vocab = _model_path("rawi_v2.vocab.json")
+    gate = _RawiBackend(gate_f, vocab, preserve_orthography=False, respect_existing=False)
+    val = _RawiV3Backend(val_f, vocab)
+
+    def reference(text: str) -> str:
+        bare, gate_cls = gate._predict(text)
+        if not bare:
+            return text
+        return _render(text, bare, val._predict(text)[2], val.i2a, gate_cls != 0)
     sess = ort.InferenceSession(out_path, providers=["CPUExecutionProvider"])
     nfc = lambda s: unicodedata.normalize("NFC", s)
 
@@ -91,8 +106,8 @@ def verify(out_path: str, int8: bool = False) -> None:
         "في التأني السلامة وفي العجلة الندامة", "محمد رسول الله",
         "الحمد لله رب العالمين", "وإن وهبها لرب الأرض لم يلزمه القبول",
     ]
-    ok = all(merged_diac(t) == nfc(ref.diacritize(t)) for t in tests)
-    print(f"merged graph == Python {gate}+{value}:", ok)
+    ok = all(merged_diac(t) == nfc(reference(t)) for t in tests)
+    print("merged graph == rawi-v2 gate + rawi-v3 value in Python:", ok)
     assert ok, "merged graph diverged from the Python ensemble"
 
 

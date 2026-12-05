@@ -15,7 +15,7 @@ Run:  python examples/03_understand_output.py
 import numpy as np
 
 from text2tashkeel import Diacritizer
-from text2tashkeel._models import (
+from text2tashkeel._baselines import (
     _BILSTM_C2I as C2I,
     _BILSTM_ID2LABEL as ID2LABEL,
     _BILSTM_UNK as UNK,

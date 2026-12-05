@@ -1,192 +1,63 @@
-# 10. Full benchmark report
+# 10. Benchmark report
 
-Every bundled model and gated combo, scored on the **entire** held-out test split
-(817,035 sentences / ~49 M characters of
-[`TigreGotico/arabic_diacritized_text`](https://huggingface.co/datasets/TigreGotico/arabic_diacritized_text)),
-with accuracy, **latency**, and size side by side. Reproduce with
-[`benchmarks/run_all_combos.py`](../benchmarks/run_all_combos.py) (DER) and
-[`benchmarks/generate_plots.py`](../benchmarks/generate_plots.py) (plots).
+<!-- agent-hint:
+covers: strict DER of six models on nine regression sets, the training note of each set, the CATT corpus overlap
+source: benchmarks/results/*.json (suite.py run files, text2tashkeel 1.3.0a1), benchmarks/catt_overlap.json
+generated: no; the table after the results marker must equal the result files (tests/test_docs.py); the figures come from benchmarks/scoreboard.py and benchmarks/catt_overlap.py
+verify: pytest -q tests/test_docs.py; python benchmarks/scoreboard.py
+see: 14-regression-suite.md, 08-models-and-benchmarks.md
+-->
 
-> **Read [§8.2](08-models-and-benchmarks.md#82--the-contamination-caveat--read-this-before-the-numbers)
-> first** — the corpus overlaps the models' training data, so absolute DER is
-> optimistic. The *relative* picture below (the Pareto frontier) is the robust part.
+This page gives the strict DER of six models on nine regression sets. Each value comes from one file in [`benchmarks/results/`](../benchmarks/results/), written by `benchmarks/suite.py run` with text2tashkeel 1.3.0a1. [Score a model on a regression set](14-regression-suite.md) tells how the scorer counts a letter and lists the source and licence of each set.
 
-## 10.1 The table
+## 10.1 Strict DER for each set and model
 
-DER/DER\*/WER are full-split. **Latency** is single-thread ms/sentence on ~58-char
-input (scales ~linearly with cores). Size is on-disk ONNX.
+Each set is a regression set. "In rawi training" tells if the rawi training corpus holds the set: `yes`, `partly`, or `no`. A score on a set in the training corpus of a model measures memory, not quality. The rawi training corpus holds `ours-test-sample`. The training data of `barq` is not published.
 
-| Model | DER ↓ | DER\* ↓ | WER ↓ | latency ↓ | size |
-|-------|------:|-------:|------:|----------:|-----:|
-| **`rawi-v2+rawi-v3`** 🏆 | **2.03%** | **2.93%** | **7.47%** | ~2 ms | 19.5 MB |
-| **`rawi-v2-int8+rawi-v3-int8`** 🏆 | 2.04% | 2.94% | 7.51% | ~2 ms | **4.9 MB** |
-| `rawi-v2+rawi` | 2.19% | 3.20% | 8.02% | ~2 ms | 19.5 MB |
-| `rawi-v2-int8+rawi-int8` | 2.20% | 3.21% | 8.04% | ~2 ms | 5.0 MB |
-| `rawi-v2+rawi-int8` | 2.20% | 3.21% | 8.04% | ~2 ms | 12.2 MB |
-| **`rawi-v2`** | 2.29% | 3.37% | 8.33% | ~1 ms | 9.7 MB |
-| **`rawi-v2-int8`** ⭐ | 2.30% | 3.39% | 8.36% | **~1 ms** | **2.5 MB** |
-| `rawi-v3-int8` | 3.04% | **2.93%** | 11.89% | ~1 ms | 2.5 MB |
-| `rawi-v3` | 3.07% | **2.92%** | 12.06% | ~1 ms | 9.8 MB |
-| `bilstm+libtashkeel+rawi` | 3.99% | 3.13% | 15.79% | 21 ms | 32.5 MB |
-| `bilstm+libtashkeel+rawi-int8` | 3.99% | 3.14% | 15.80% | 18 ms | 25.2 MB |
-| `libtashkeel+rawi` | 4.12% | 3.59% | 16.22% | 6.6 ms | 14.6 MB |
-| `libtashkeel+rawi-int8` | 4.13% | 3.59% | 16.23% | 7.0 ms | 7.3 MB |
-| `bilstm+rawi` | 4.38% | 4.17% | 16.72% | 8.6 ms | 27.7 MB |
-| `bilstm+rawi-int8` | 4.39% | 4.17% | 16.73% | 7.8 ms | 20.4 MB |
-| `bilstm` | 4.95% | 5.08% | 18.02% | 6.5 ms | 17.9 MB |
-| `libtashkeel` | 6.89% | 7.80% | 24.56% | 3.3 ms | 4.8 MB |
-| `bilstm-int8+rawi-int8` | 10.00% | 13.68% | 30.11% | 8.7 ms | 7.0 MB |
-| `bilstm-int8` | 12.89% | 18.42% | 37.54% | 5.5 ms | 4.5 MB |
-| `rawi` | 18.49% | **3.07%** | 55.48% | 1.6 ms | 9.8 MB |
-| `rawi-int8` | 18.49% | 3.08% | 55.47% | **1.1 ms** | **2.5 MB** |
+<!-- results: der-by-set -->
 
-⭐ = the default single model. The **flagship** 🏆 is **`rawi-v2-int8+rawi-v3-int8`**
-(2.04%, **4.9 MB**): rawi-v2 gates *where*, **rawi-v3's value head** supplies *which*
-(its DER\* of 2.93% is the best of any single model). Because v2 and v3 share a vocab
-it ships as a **single stitched ONNX**
-([`tools/build_ensemble_v2v3_onnx.py`](../tools/build_ensemble_v2v3_onnx.py),
-HF `TigreGotico/rawi-ensemble`). **`rawi-v2-int8`** is the leaner standalone pick
-(2.30%, ~1 ms, 2.5 MB) — a plain BiLSTM with no attention, so int8 quantization is
-lossless. **`rawi-v3` alone** (the two-head model) has the **best DER\* (2.92%) of any
-model** — its value head is the best *which-mark* predictor — but its presence head
-under-performs the explicit gate, so its overall DER/WER trail rawi-v2
-([§9.6](09-combining-models.md#96-the-rawi-family-and-the-flagship)).
-**`rawi`/`rawi-int8`** are value models with very low DER\* (~3%) and high DER (~18%)
-because of a one-line training bug that never teaches them to abstain
-([§9.3](09-combining-models.md#93-why-rawi-v1-over-marks)); they are used as value
-components in ensembles. Full 817,035-sentence test split; raw output in
-[`benchmarks/`](../benchmarks/) (`results_rawi_v2_fulltest.txt`,
-`results_v2_gate_fulltest.txt`, `results_v3_fulltest.txt`).
+| Set | Sentences | In rawi training | `rawi-ensemble` | `rawi-v2-int8` | `rawi-fasih` | `barq` | `bilstm` | `libtashkeel` | Lowest |
+| :--- | ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| `ours-test-sample` | 10,257 | yes | 2.60 | 2.85 | 2.67 | 3.62 | 6.11 | 8.79 | `rawi-ensemble` |
+| `catt-gt` | 742 | no | 10.39 | 10.71 | 9.57 | 9.56 | 15.15 | 11.64 | `barq` |
+| `wikinews-2024` | 356 | no | 10.54 | 11.20 | 9.39 | 8.91 | 16.50 | 10.94 | `barq` |
+| `wikinews-2024-any-reference` | 356 | no | 9.63 | 10.37 | 8.64 | 8.08 | 16.03 | 10.18 | `barq` |
+| `wikinews-2014` | 393 | partly | 5.22 | 5.73 | 3.69 | 3.50 | 11.39 | 2.11 | `libtashkeel` |
+| `wikinews-2014-clean` | 274 | no | 5.85 | 6.34 | 4.02 | 3.90 | 12.41 | 2.11 | `libtashkeel` |
+| `clartts-test` | 205 | partly | 9.05 | 9.19 | 7.74 | 5.81 | 6.41 | 12.61 | `barq` |
+| `clartts-test-clean` | 66 | no | 9.24 | 9.75 | 7.84 | 6.76 | 5.97 | 12.31 | `bilstm` |
+| `quran-simple` | 6,236 | no | 11.08 | 11.58 | 10.55 | 6.01 | 4.71 | 15.10 | `bilstm` |
 
-## 10.2 Accuracy vs latency — the before-TTS budget
+The values are percent. Each file also holds a 95% bootstrap interval for each metric, the sukun-free DER, the WER, the speed and a confusion count of the marks.
 
-![Accuracy vs latency](images/der_vs_latency.png)
+![Strict DER for each regression set and model](images/scoreboard_der.png)
 
-Diacritization runs **before** TTS in a voice pipeline, so its latency is added to
-the user-perceived response. The Pareto frontier:
+[`benchmarks/scoreboard.py`](../benchmarks/scoreboard.py) draws the figure from the result files.
 
-- **`rawi-v2-int8` (⭐)** — best accuracy among single models (2.30%), fastest (~1 ms),
-  smallest (2.5 MB). There is no trade-off to make: it is simultaneously the most
-  accurate and the cheapest point among standalone models. `rawi-v2` (fp32) is
-  identical accuracy at 9.7 MB.
-- Other available options lower on the accuracy axis:
-  - `libtashkeel+rawi-int8` — 4.13% at 7 ms / 7.3 MB.
-  - `bilstm+libtashkeel+rawi` — 3.99%, but 21 ms and 32 MB.
-  - `bilstm` alone — 6.5 ms, 4.95%: a low-complexity floor.
-  - `rawi`/`rawi-int8` — fastest but high DER (18%) when used alone; designed as
-    ensemble value models.
+## 10.2 What the table shows
 
-(All ensemble latencies are post-[optimization](09-combining-models.md): the gates
-return their mark-mask from argmax directly — ~4–6× faster than re-decoding, with
-byte-identical output.)
+- `rawi-ensemble` has the lowest strict DER only on `ours-test-sample`, a set from its own training corpus.
+- `barq` has a lower strict DER than `rawi-ensemble` on each of the other eight sets. It has the lowest value of the six models on `catt-gt`, both `wikinews-2024` sets and `clartts-test`.
+- `libtashkeel` has the lowest value on both `wikinews-2014` sets, and `bilstm` on `clartts-test-clean` and `quran-simple`.
+- `rawi-fasih`, a rawi-v3 network with more training on modern text, has a lower value than `rawi-ensemble` on each set except `ours-test-sample`.
+- The `clean` subsets remove the sentences that share a 10-word window with the rawi training text. The `rawi-ensemble` values on a set and on its clean subset are near each other, so the overlap does not explain the gap to `barq`.
 
-## 10.3 Accuracy vs size
+The sets differ in convention, for example in where they write the sukun and the fatha before the article. A value on one set does not compare with a value on another set.
 
-![Accuracy vs size](images/der_vs_size.png)
+## 10.3 CATT corpus overlap
 
-`libtashkeel+rawi-int8` sits on the frontier at this size point: **7.3 MB** for
-4.13% DER. The INT8 value model (`rawi-int8`, lossless) is what shrinks the
-ensembles — see
-[§8.4](08-models-and-benchmarks.md#quantization-is-architecture-dependent).
+The CATT training corpus and the rawi corpus share sentences. [`benchmarks/catt_overlap.py`](../benchmarks/catt_overlap.py) matches the bare (unvowelled) sentences and writes [`benchmarks/catt_overlap.json`](../benchmarks/catt_overlap.json):
 
-## 10.4 The over-/under-marking diagnostic
+| Overlap | Value |
+| :--- | ---: |
+| test split of the rawi corpus in the CATT training corpus | 5.1% |
+| test split of the rawi corpus in the rawi training split | 1.7% |
+| CATT test set in the rawi training split | 72.2% |
 
-![DER(all) vs DER*(marked)](images/der_all_vs_marked.png)
+![Overlap of the CATT and rawi corpora](images/catt_contamination.png)
 
-The gap between **DER (all positions)** and **DER\* (marked positions only)**
-fingerprints *how* a model is wrong:
+A shared bare sentence does not give the same marks: the sources mark the same letters with different conventions.
 
-- **`rawi`/`rawi-int8`** — tiny DER\* (~2.7%), huge DER (~18%): they nail the marks
-  but **over-mark** (see [§9.3](09-combining-models.md#93-why-rawi-v1-over-marks)
-  for the one-line training bug behind it).
-- **`bilstm-int8`, `bilstm-int8+rawi-int8`** — DER\* *worse* than DER: a degraded
-  gate **under-marks / mis-marks** the hard positions. (Quantizing the *gate*
-  hurts; quantizing the *value* — `rawi-int8` — is free.)
-- **The well-balanced ensembles** — DER ≈ DER\* and both low: no systematic bias.
+---
 
-## 10.5 External comparison — CATT, and why cross-corpus DER is slippery
-
-[CATT](https://github.com/abjadai/catt) is a 2024 character-transformer
-diacritizer (a reasonable SOTA-class reference). Exported to ONNX and benchmarked
-**both ways** — on the broad test split, and on CATT's *own* test split —
-with one shared per-Arabic-letter metric (CATT drops non-Arabic chars, so all
-models are scored on Arabic letters only). The result is a clean illustration that
-**a single DER number means little without saying *whose* distribution it's on.**
-
-### On our test split (the broad aggregate)
-
-| model | DER (all) | DER\* (marked) | scope |
-|------|----------:|---------------:|-------|
-| **`rawi-v2`** | **2.29%** | 3.37% | full 817k |
-| CATT-EO (encoder-only) | 4.27% | 2.49% | full 817k |
-| CATT-ED (encoder-decoder) | 4.23% | 2.46% | 10k sample¹ |
-
-### On CATT's own test split (2,500 sentences, narrow/classical)
-
-| model | DER — full (2168) | DER — rawi-clean (591)² |
-|------|------------------:|------------------------:|
-| **CATT-EO** | **0.39%** | **0.35%** |
-| `bilstm` | 1.84% | 1.85% |
-| `rawi-v2` | 3.11% | 3.03% |
-| `libtashkeel` | 7.11% | 7.10% |
-
-**Each model is strongest on its own training distribution**, by a wide margin:
-rawi-v2 leads on the broad aggregate (2.29% vs CATT's 4.27%), CATT is near-perfect
-on its narrower classical test (0.35% vs rawi-v2's 3.03%). The "fair-set" filtering
-removes rawi-v2's *exposure* but cannot remove CATT's *distribution* advantage on its
-own turf. So neither number is a clean SOTA verdict — they measure fit to different
-data.
-
-### Measured overlap
-
-![Training-data contamination](images/catt_contamination.png)
-
-Matching on the **bare** (undiacritized) sentence across corpora:
-
-| overlap | value | meaning |
-|---|---:|---|
-| our test ∈ CATT train | 5.1% | CATT saw ~5% of our benchmark sentences |
-| our test ∈ our train | 1.7% | rawi-v2 saw ~3× fewer (near-dup aggregation) |
-| CATT test ∈ our train | **72.2%** | so a raw rawi-v2 run on CATT's test needs filtering |
-| CATT test ∈ CATT train | 2.5% | CATT's test is genuinely held out |
-
-### But bare-sentence overlap is *not* label memorization
-
-The decisive evidence: rawi-v2 scores **3.11% on CATT's full test (72% "seen")** and
-**3.03% on the rawi-clean subset (0% seen)** — essentially identical. If the overlap
-were real leakage, the "seen" set would be far easier. It isn't, because **the same
-bare sentence is diacritized differently across sources** — rawi-v2 learned our
-corpus's vocalization convention, CATT's gold uses another, so a shared skeleton
-confers no advantage. That cuts both ways: it also weakens the "CATT trained on 5% of
-our test" worry. **Distribution match, not sentence contamination, dominates DER
-here.** (`bilstm`, Tashkeela-trained like CATT's likely source, generalizes best of
-our models to CATT's test at 1.85% — same story from the other side.)
-
-### Takeaway
-
-There is **no clean cross-corpus SOTA winner**. The honest, defensible claim is that
-**`rawi-v2` is the strongest model on the broad aggregate corpus and remains
-competitive out-of-distribution** — not that it beats CATT in general. A genuinely
-neutral comparison would need a test set that is *neither* model's home turf, scored
-with one convention; that is an open problem that a filtered home-test cannot settle.
-
-¹ CATT-ED's released decoder has **no KV cache** (O(L²)), so full-test is infeasible
-(~76 h on GPU) — hence a 10k sample; it barely edges EO (4.23 vs 4.27%).
-² rawi-clean = CATT's test minus any sentence whose bare form is in rawi-v2's
-training data (72% removed); on the remainder rawi-v2 has 0% exposure and CATT 2.3%.
-WER is omitted for CATT: its ONNX output doesn't preserve word spacing, so word-level
-alignment (not letter-level DER) is unreliable for it. CATT-EO also quantizes cleanly
-(78 → 21.6 MB int8, +0.03% DER). Reproduce:
-[`benchmarks/catt_overlap.py`](../benchmarks/catt_overlap.py),
-[`benchmarks/filter_catt_test.py`](../benchmarks/filter_catt_test.py).
-
-## 10.6 Bottom line
-
-| If you want… | use |
-|--------------|-----|
-| **default — flagship** ⭐🏆 | `rawi-ensemble` (2.04%, ~2 ms, **4.9 MB**) — v2 gates, v3 values, one stitched ONNX |
-| leaner single model | `rawi-v2-int8` (2.30%, ~1 ms, 2.5 MB) |
-| a non-V2 single model | `bilstm` (4.95%, 6.5 ms) |
-| the old ensemble frontier | `libtashkeel+rawi-int8` (4.13%) / `bilstm+libtashkeel+rawi` (3.99%) |
-
-← Back to the [index](index.md).
+[← Models and benchmarks](08-models-and-benchmarks.md) · [Home](index.md) · [What makes rawi different →](11-what-makes-rawi-different.md)
