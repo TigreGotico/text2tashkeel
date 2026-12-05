@@ -79,3 +79,24 @@ def test_diacritizer_waqf_flag_suppresses_irab():
 def test_diacritizer_defaults_to_the_full_form():
     d = Diacritizer("rawi-v2-int8")
     assert d.waqf is False
+
+
+# ─── issue #51 ──────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("marked,spoken", [
+    ("مَدْرَسَةً", "مَدْرَسَة"),
+    ("مَدْرَسَةٌ", "مَدْرَسَة"),
+    ("مَدْرَسَةٍ", "مَدْرَسَة"),
+    ("كِتَابًا", "كِتَابَا"),
+    ("هُوَ", "هُوَ"),
+    ("هِيَ", "هِيَ"),
+    ("وَهُوَ", "وَهُوَ"),
+    ("فَهِيَ", "فَهِيَ"),
+    ("زَهْوٌ", "زَهْو"),
+    ("دَخَلْتُ مَدْرَسَةً", "دَخَلْت مَدْرَسَة"),
+    ("قَالَ وَهُوَ", "قَال وَهُوَ"),
+    ("قَالَتْ فَهِيَ", "قَالَتْ فَهِيَ"),
+])
+def test_ta_marbuta_tanwin_fath_and_prefixed_pronoun(marked, spoken):
+    assert pausal(marked) == spoken
+    assert pausal(marked, phrase_final_only=True).endswith(spoken.split()[-1])
