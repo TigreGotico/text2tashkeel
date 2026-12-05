@@ -138,6 +138,32 @@ do, and the wheel does not contain them.
   `preserve_orthography`, `respect_existing` and `allow_restoration` raise a
   `ValueError`.
 
+## First-call time and size
+
+[`benchmarks/cold_start.py`](../benchmarks/cold_start.py) measures each model in a fresh Python process with no network, after one run that fills the cache. Each value is the median of 3 processes. "First call" is `Diacritizer(name).diacritize(sentence)` on one short sentence: it loads the model files and diacritizes the sentence. "Second call" diacritizes the same sentence again. "Load" is the 1-minute load average of the machine. MB is the sum of the files that the model loads. The result file is [`benchmarks/results/cold_start.json`](../benchmarks/results/cold_start.json).
+
+The machine is a laptop with an 11th Gen Intel(R) Core(TM) i9-11900H @ 2.50GHz (16 threads), Python 3.14.6 and onnxruntime 1.32.0.
+
+<!-- results: cold-start -->
+
+| Model | In the wheel | MB | Import (ms) | First call (ms) | Second call (ms) | Load |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| `rawi-ensemble` | yes | 4.9 | 140 | 18 | 1.0 | 3.2 |
+| `rawi-v2` | no | 9.8 | 136 | 22 | 0.8 | 3.2 |
+| `rawi-v2-int8` | yes | 2.5 | 157 | 12 | 0.9 | 3.2 |
+| `rawi-v3-int8` | yes | 2.5 | 136 | 11 | 0.5 | 3.2 |
+| `bilstm` | no | 17.9 | 141 | 38 | 1.5 | 3.2 |
+| `libtashkeel` | no | 4.8 | 145 | 70 | 1.7 | 3.2 |
+| `shakkala-int8` | no | 10.1 | 160 | 470 | 308.7 | 4.2 |
+| `catt-int8` | no | 21.6 | 159 | 166 | 2.1 | 4.2 |
+| `catt-ed-int8` | no | 27.0 | 150 | 194 | 73.6 | 4.0 |
+| `rawi-fasih` | no | 9.8 | 155 | 30 | 0.9 | 4.0 |
+| `barq` | no | 6.2 | 196 | 63 | 0.1 | 3.6 |
+
+The times change with the machine and its load. The measurement ran in a source checkout, where `rawi-v2`, `bilstm` and `libtashkeel` load from the repository. A wheel installation downloads these files from Hugging Face, with the same sizes. The operating system can keep the files in its page cache, so the first call reads them from memory.
+
+![First-call time against the size of the model files](images/cold_start.png)
+
 ## CLI
 
 ```bash
