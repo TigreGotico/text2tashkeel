@@ -32,9 +32,11 @@ Two models cover almost every use. Both ship in the wheel and run offline.
 | **best accuracy (default)** ⭐ | `rawi-ensemble` | **2.03%** | ~2 ms | 4.9 MB |
 | **fastest & smallest** | `rawi-v2-int8` | 2.30% | **~1 ms** | **2.5 MB** |
 
-24 model configurations are available for comparison, research, or special
+30 model configurations are available for comparison, research, or special
 cases: the rawi family (V1/V2/V3 + INT8), two independent diacritizers
-(`bilstm` and `libtashkeel`), gated ensembles of them, and two third-party
+(`bilstm` and `libtashkeel`), gated ensembles of them, two baselines from
+other authors (`catt` and `shakkala`, see
+[CATT and Shakkala](#catt-and-shakkala)), and two third-party
 models that download on first use (`rawi-fasih` and `barq`, see
 [Third-party models](#third-party-models)).
 
@@ -118,6 +120,36 @@ models. `rawi-fasih` also trained on 150,000 lines of that corpus, and BARQ
 does not publish its training data. The Fasih project reports 3.36% DER for
 `rawi-fasih` on the WikiNews 2014 news sentences, with no `rawi-ensemble`
 value on that set; text2tashkeel has no measurement on such text.
+
+### CATT and Shakkala
+
+Two more models from other authors are ONNX exports that TigreGotico hosts
+on Hugging Face. They download on first use, as the fp32 rawi files do, and
+the wheel does not contain them.
+
+| Name | Model | Files |
+|------|-------|-------|
+| `catt`, `catt-int8` | [CATT](https://github.com/abjadai/catt), encoder only: a character transformer in one ONNX file | 78 MB, 21.6 MB |
+| `catt-ed`, `catt-ed-int8` | CATT, encoder and decoder: two ONNX files | 93 MB, 27 MB |
+| `shakkala`, `shakkala-int8` | [Shakkala](https://github.com/Barqawiz/Shakkala) v3: three BiLSTM layers | 10.2 MB, 10.1 MB |
+
+- `catt-ed` runs the decoder one time for each character, so it is much
+  slower than `catt`, and its time grows with the square of the length.
+  text2tashkeel gives it at most 150 characters in one call.
+- `catt` reads at most 1,024 characters in one call. text2tashkeel splits a
+  longer input between words into parts of at most 500 characters, so a word
+  near the start of a part has less context.
+- `shakkala` pads each input to 315 characters. It marks the first 315
+  characters of a longer input and returns the remainder with no marks.
+- CATT knows the 36 letters of its Buckwalter table. text2tashkeel sends it
+  only the runs of those letters, with one space between them, and puts the
+  marks back into the input. Each other character (punctuation, digits,
+  Persian letters, a ligature, tatweel, a newline) stays in its place with
+  no mark, and it ends a word for the model. An alef wasla goes to the
+  model as a plain alef and stays an alef wasla in the output.
+- These models return one mark for each letter with no constraint decoder, so
+  `preserve_orthography`, `respect_existing` and `allow_restoration` raise a
+  `ValueError`.
 
 ## CLI
 
