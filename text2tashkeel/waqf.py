@@ -59,7 +59,10 @@ def _pausal_word(word: str) -> str:
         # Tāʾ marbūṭa drops tanwīn fatḥ too: Wright II §226, p. 369.
         if word.endswith("ة" + TANWIN_FATH):
             return word[:-1]
-        # Tanwīn fatḥ becomes a long ā: Ghalāyīnī vol. 2 p. 126.
+        # Tanwīn fatḥ becomes a long ā: Ghalāyīnī vol. 2 p. 126. With no
+        # carrier alif (سَمَاءً), the alif is written so the ā is read.
+        if word.endswith(TANWIN_FATH) and word[-2:-1] not in ("ا", "ى"):
+            return word[:-1] + FATHA + "ا"
         return word.replace(TANWIN_FATH, FATHA)
 
     marks = _TRAILING_MARKS.search(word)
