@@ -60,3 +60,17 @@ def test_default_model_keeps_a_written_hamza():
     text = "قال له مهنئا بولد"
     out = unicodedata.normalize("NFC", Diacritizer().diacritize(text))
     assert "".join(c for c in out if c not in HARAKAT) == text
+
+
+@pytest.mark.parametrize("text, kept", [("قرأ", "أ"), ("مبدأ", "أ")])
+def test_rawi_v3_keeps_a_hamza_where_its_gate_is_closed(text, kept):
+    out = Diacritizer("rawi-v3-int8").diacritize(text)
+    assert strip(out) == text and kept in out
+
+
+def test_rawi_v3_has_no_logits_or_decode():
+    d = Diacritizer("rawi-v3-int8")
+    with pytest.raises(NotImplementedError, match="rawi-v3-int8"):
+        d.logits("كتب")
+    with pytest.raises(NotImplementedError, match="rawi-v3-int8"):
+        d.decode("كتب", [1, 1, 1])

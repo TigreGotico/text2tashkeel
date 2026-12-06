@@ -143,6 +143,10 @@ class _RawiV3Backend(_RawiBackend):
                          respect_existing, allow_restoration)
         self.threshold = threshold
 
+    # The single-head logits and decode ignore the presence gate, so they would give a wrong result here.
+    _logits = _hub._Backend._logits
+    decode = _hub._Backend.decode
+
     def _predict(self, text: str):
         bare = _bare(text)
         if not bare:
