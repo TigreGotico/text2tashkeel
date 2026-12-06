@@ -137,8 +137,10 @@ def project_class(
 
     So keep the model's vocalic answer and swap its orthographic marks for the
     source's. The vowel decision survives intact; only the part it was never
-    entitled to decide is overwritten. Where no class spells that combination,
-    the prediction stands — inventing one would be worse than the error.
+    entitled to decide is overwritten.
+
+    Nearest rule: when no class spells that combination, take the allowed class
+    with the fewest marks added or removed, then the shortest, then the lowest id.
     """
     here = _orthographic(marks_here)
     predicted_marks = set(classes[predicted])
@@ -152,4 +154,7 @@ def project_class(
     else:
         want = (predicted_marks - predicted_ortho) | here
     projected = pinned_class(classes, want)
-    return projected if projected >= 0 else predicted
+    if projected >= 0:
+        return projected
+    allowed = allowed_classes(classes, marks_here, allow_restoration)
+    return min(allowed, key=lambda i: (len(set(classes[i]) ^ want), len(classes[i]), i))

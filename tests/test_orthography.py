@@ -96,6 +96,22 @@ def test_projection_keeps_the_vowel_and_fixes_the_letter():
     assert project_class(classes, 3, {MADDA}) == 5  # → madda alone, no ḥaraka
 
 
+def test_projection_without_a_matching_class_picks_the_nearest_allowed_class():
+    """No class spells tanwīn + hamza, so the hamza wins and the vowel goes."""
+    classes = ["", "َ", "ٔ", "ٔ" + "َ", "ً"]
+    got = project_class(classes, 4, {"ٔ"})
+    assert got in allowed_classes(classes, {"ٔ"})
+    assert got == 2
+
+
+def test_projection_never_restores_a_hamza_when_restoration_is_off():
+    classes = ["", "َ", "ٔ" + "ً"]
+    got = project_class(classes, 2, set(), allow_restoration=False)
+    assert got in allowed_classes(classes, set(), allow_restoration=False)
+    assert got == 0
+    assert project_class(classes, 2, set(), allow_restoration=True) == 2
+
+
 def test_pin_prefers_the_class_that_says_it_once():
     """rawi's vocabulary contains duplicate-mark classes (kasra+kasra+shadda).
 
