@@ -28,6 +28,20 @@ def test_pausal_rules(marked, spoken, rule):
     assert pausal(marked) == spoken, rule
 
 
+# Ghalāyīnī vol. 2 p. 126: «فإن كانت الحركةُ فتحةً، ابدلتَ التنوينَ ألفاً».
+# Without a written carrier alif, the pausal form writes fatḥa + alif.
+@pytest.mark.parametrize("marked,spoken", [
+    ("سَمَاءً", "سَمَاءَا"),
+    ("مَاءً", "مَاءَا"),
+    ("جُزْءًا", "جُزْءَا"),
+    ("شَيْئًا", "شَيْئَا"),
+    ("هُدًى", "هُدَى"),
+    ("مَدْرَسَةً", "مَدْرَسَة"),
+])
+def test_tanwin_fath_reads_long_a(marked, spoken):
+    assert pausal(marked) == spoken
+
+
 # The module drops the vowel and writes no sukūn in its place.
 @pytest.mark.parametrize("marked,spoken,source", [
     # Ghalāyīnī vol. 2 p. 134: «قلت هُو وهي بإسكان الواو والياء»;

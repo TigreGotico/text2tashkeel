@@ -43,7 +43,7 @@ Diacritizer(model="rawi-ensemble", providers=None, waqf=False,
 | `waqf` | `False` | Drop the case and mood endings with `pausal`, which gives the spoken pausal form. |
 | `preserve_orthography` | `None` (on) | The model cannot change a letter that the input spells, for example `آ` to `أ`. |
 | `respect_existing` | `None` (on) | The model keeps each mark that the input has. |
-| `allow_restoration` | `None` (off) | The model can add a hamza to a letter that has none, for example `أ` for a bare `ا`. |
+| `allow_restoration` | `None` (off) | The model can add a hamza to a letter that has none, for example `أ` for a bare `ا`. With `preserve_orthography=False`, `True` raises `ValueError`. |
 
 The three constraint flags apply to `rawi-ensemble`, `rawi-v2`, `rawi-v2-int8`, `rawi-v3-int8` and `rawi-fasih`. `None` gives the default. A constraint flag that is not `None` on a name in `UNCONSTRAINED` raises `ValueError` at once. With the default flags, the output with each Arabic mark removed is equal to the input with each Arabic mark removed.
 
@@ -90,7 +90,7 @@ The same as `Diacritizer(model).diacritize(text)`, with one shared `Diacritizer`
 
 ## `pausal(text, phrase_final_only=False) -> str`
 
-Removes the final short vowel or tanwīn of each Arabic word of vowelled *text*, which gives the pausal (waqf) form. Words with a fixed ending, for example هُوَ and ذَلِكَ, also lose the final short vowel. Tanwīn fatḥ becomes a long ā. The function writes no sukūn in place of the vowel. Latin letters, digits, punctuation and white space do not change. With `phrase_final_only=True`, only the last word before punctuation or the end of the text changes.
+Removes the final short vowel or tanwīn of each Arabic word of vowelled *text*, which gives the pausal (waqf) form. Words with a fixed ending, for example هُوَ and ذَلِكَ, also lose the final short vowel. Tanwīn fatḥ becomes a long ā: the fatḥa stays, and when no alif follows the mark, for example after a final hamza (سَمَاءً), the function writes an alif (سَمَاءَا). The function writes no sukūn in place of the vowel. Latin letters, digits, punctuation and white space do not change. With `phrase_final_only=True`, only the last word before punctuation or the end of the text changes.
 
 ```python
 from text2tashkeel import pausal

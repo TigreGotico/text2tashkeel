@@ -92,6 +92,11 @@ def available_models(bundled_only: bool = False) -> list[str]:
     return [n for n in _REGISTRY if n in BUNDLED] if bundled_only else list(_REGISTRY)
 
 
+def constrained_models() -> list[str]:
+    """The built-in models that decode with the constraint flags."""
+    return [n for n in _REGISTRY if n not in UNCONSTRAINED and n not in _LOCAL]
+
+
 def register_model(name: str, onnx_path, vocab_path=None, *, arch: str = "rawi",
                    threshold: float = 0.5) -> None:
     """Make `Diacritizer(name)` load your own ONNX file. A reused name replaces the model.
@@ -176,9 +181,14 @@ def build_backend(model: str, providers=None, *,
     if not shared.constrained:
         raise ValueError(
             f"model {model!r} ignores {', '.join(flags)}; these constraints need "
-            f"a model that decodes with them: rawi-v2, rawi-v2-int8, rawi-v3-int8, rawi-ensemble"
+            f"a model that decodes with them: {', '.join(constrained_models())}"
         )
     constraints = tuple(d if v is None else v for v, d in zip(requested.values(), _DEFAULT_CONSTRAINTS))
+    if constraints[2] and not constraints[0]:
+        raise ValueError(
+            "allow_restoration=True needs preserve_orthography: restoration relaxes the "
+            "orthography constraint, and preserve_orthography=False removes that constraint"
+        )
     if constraints == _DEFAULT_CONSTRAINTS:
         return shared
     fresh = _load(model, list(providers) if providers else None)
