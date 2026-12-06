@@ -41,6 +41,14 @@ alignment never drifts. The default `rawi-ensemble` follows the same shape
 with one extra wrinkle: its ONNX returns the already-gated class directly
 (output `gated_cls`), so step 3 is one `session.run` over the fused graph.
 
+`rawi-v3-int8` (`_RawiV3Backend`) has two outputs. The presence head decides
+which letters get a mark, and the value head decides which mark. The
+constraints mask the value logits before the argmax, as for `rawi-v2`
+(see `text2tashkeel/orthography.py`). A letter that keeps a written mark under
+the constraints gets a mark, whatever the presence head gives: a letter with a
+written hamza or madda when `preserve_orthography` is on, and a letter with
+written vowel marks when `respect_existing` is on.
+
 ## 4.2 The ONNX contract
 
 Each model carries only the network. Tokenization and mark-application stay
