@@ -108,7 +108,6 @@ A large gap between the two values shows a model that writes the sukun where the
 - `rawi-ensemble` removes a hamza that the input spells: ئ becomes ي ([#58](https://github.com/TigreGotico/text2tashkeel/issues/58)).
 - A short sentence can get no marks ([#60](https://github.com/TigreGotico/text2tashkeel/issues/60)).
 - A model in `UNCONSTRAINED` can change the letters of the input in the default call.
-- `pausal` keeps the final vowel of هُوَ ([#66](https://github.com/TigreGotico/text2tashkeel/issues/66)).
 
 ---
 

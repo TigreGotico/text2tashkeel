@@ -1,57 +1,22 @@
-"""Waqf (pausal form) — drop the iʿrāb a diacritizer restores.
+"""Waqf (pausal form): drop the final short vowel and tanwīn a diacritizer restores.
 
-A diacritizer trained on Tashkeela-class classical/MSA text restores the **full**
-case and mood endings (iʿrāb): every word gets its ``-u`` / ``-a`` / ``-i`` or
-its tanwīn. That is correct for a Qurʾānic or pedagogical text and wrong for
-speech. Read aloud, Arabic **pauses in waqf form**: the final short vowel of a
-word is not pronounced. Reading the endings out is the "stilted", over-formal
-register that a native ear rejects immediately, and it is the single loudest
-difference between text a model diacritized and text a person would say.
-
-So this module is a deterministic transform from the fully-marked form to the
-pausal one — no model, no data, no training::
+At a pause, a word ends without its final short vowel (Ghalāyīnī, جامع الدروس
+العربية, vol. 2 p. 126; Wright, *A Grammar of the Arabic Language*, 3rd ed.,
+vol. II §§223–230). The rule has no lexical exceptions: fixed-ending (mabnī)
+words such as هُوَ, ذَلِكَ, قَبْلُ lose the vowel too (Ghalāyīnī vol. 2 pp. 133–134;
+Wright II §230 Rem. b). The dropped vowel is not replaced by a written sukūn.
+The optional hāʾ al-sakt (هُوَهْ) is a variant and is not produced (Ibn ʿAqīl,
+شرح ألفية, vol. 2 p. 518).
 
     >>> pausal("كِتَابٌ جَمِيلٌ")
     'كِتَاب جَمِيل'
-    >>> pausal("رَأَيْتُ كِتَابًا")          # tanwīn al-fatḥ survives as /aː/
-    'رَأَيْتُ كِتَابَا'
-
-## The rules
-
-Word-finally, at a pause (Wright, *A Grammar of the Arabic Language*, 3rd ed.,
-I §§ 372–374; Ryding, *A Reference Grammar of MSA*, CUP 2005, § 2.4):
-
-1. A final short vowel — fatḥa, ḍamma, kasra — is **dropped**. This is the case
-   or mood ending.
-2. **Tanwīn ḍamm** (ٌ) and **tanwīn kasr** (ٍ) are **dropped** with their /n/.
-3. **Tanwīn fatḥ** (ً) is the exception: it does **not** vanish, it lengthens —
-   ``kitāban`` → ``kitābā``. The orthographic alif that carries it is already
-   written, so the mark becomes a plain fatḥa and the alif does the rest.
-4. **Long vowels, sukūn and shadda are untouched.** A shadda keeps its
-   gemination; only the vowel riding on it goes (``ħaqqun`` → ``ħaqq``).
-5. **Tāʾ marbūṭa** (ة) keeps its preceding vowel and loses its own ending,
-   tanwīn fatḥ included (``madrasatan`` → ``madrasa``).
-
-## What this cannot know
-
-Not every word-final short vowel is iʿrāb. A closed class of function words —
-the pronouns ``هُوَ`` / ``هِيَ`` / ``أَنْتَ``, ``نَحْنُ``, the relative
-``الَّذِي`` — carries a **lexical** final vowel that is part of the word, not a
-case ending, and survives the pause. Telling the two apart in general needs
-morphology this module does not have, so the exceptions are enumerated in
-:data:`LEXICAL_FINAL_VOWEL` rather than inferred. The list is deliberately a
-closed class: adding to it is safe, and guessing is not.
-
-The transform is otherwise **purely orthographic and reversible-in-spirit** — it
-only ever removes a mark or rewrites tanwīn fatḥ to fatḥa; it never adds a
-vowel, and it never changes a letter.
 """
 
 from __future__ import annotations
 
 import re
 
-__all__ = ["pausal", "LEXICAL_FINAL_VOWEL"]
+__all__ = ["pausal"]
 
 FATHA = "َ"
 DAMMA = "ُ"
@@ -70,22 +35,6 @@ DROPPED_TANWIN = (TANWIN_DAMM, TANWIN_KASR)
 
 #: Marks that survive a pause untouched.
 KEPT = (SUKUN, SHADDA)
-
-#: Words whose final short vowel is **lexical**, not a case/mood ending, and so
-#: survives the pause. A closed class — pronouns, demonstratives, relatives and
-#: a few particles. Keyed by the word *with* its diacritics stripped of the
-#: final mark, so a match is exact rather than a prefix guess.
-LEXICAL_FINAL_VOWEL = frozenset({
-    "هُوَ", "هِيَ", "هُمَا", "هُمْ", "هُنَّ",          # 3rd-person pronouns
-    "أَنْتَ", "أَنْتِ", "أَنْتُمَا", "أَنْتُمْ", "أَنْتُنَّ",  # 2nd-person
-    "أَنَا", "نَحْنُ",                                  # 1st-person
-    "الَّذِي", "الَّتِي", "الَّذِينَ", "اللَّاتِي",           # relatives
-    "هَذَا", "هَذِهِ", "ذَلِكَ", "تِلْكَ",                  # demonstratives
-    "مُنْذُ", "حَيْثُ", "قَبْلُ", "بَعْدُ",                 # adverbial particles
-})
-
-#: One-letter proclitics (wa-, fa-) that may precede a LEXICAL_FINAL_VOWEL word.
-_PROCLITICS = ("و" + FATHA, "ف" + FATHA)
 
 #: A word is the maximal run of Arabic letters and marks.
 _WORD = re.compile(r"[ء-ٰٟٱ-ۓ]+")
@@ -107,9 +56,10 @@ def _pausal_word(word: str) -> str:
     # *before* the alif and so is not among the word's trailing marks at all.
     # Tanwīn only ever occurs word-finally, so this cannot fire mid-word.
     if TANWIN_FATH in word:
-        # Wright, Grammar of the Arabic Language, 3rd ed., II §226, p. 369.
+        # Tāʾ marbūṭa drops tanwīn fatḥ too: Wright II §226, p. 369.
         if word.endswith("ة" + TANWIN_FATH):
             return word[:-1]
+        # Tanwīn fatḥ becomes a long ā: Ghalāyīnī vol. 2 p. 126.
         return word.replace(TANWIN_FATH, FATHA)
 
     marks = _TRAILING_MARKS.search(word)
@@ -119,16 +69,13 @@ def _pausal_word(word: str) -> str:
     tail = marks.group()
     stem = word[: marks.start()]
 
-    # A lexical final vowel is part of the word, not an ending — leave it.
-    if word in LEXICAL_FINAL_VOWEL or (
-        word[:2] in _PROCLITICS and word[2:] in LEXICAL_FINAL_VOWEL
-    ):
-        return word
-
     # The other two tanwīn go entirely, along with their /n/; and a final short
     # vowel is the case or mood ending, so it goes too. Either way the marks
     # that survive a pause — shadda's gemination, a sukūn — are kept, in the
     # order they were written: ḥaqqun → ḥaqq keeps its gemination.
+    # Tanwīn ḍamm and kasr drop (Ghalāyīnī vol. 2 p. 126); every final short
+    # vowel drops, mabnī words included (Ghalāyīnī vol. 2 pp. 126, 133, 134;
+    # Wright II §230 Rem. b, p. 373).
     if any(t in tail for t in DROPPED_TANWIN) or any(v in tail for v in SHORT_VOWELS):
         return stem + "".join(ch for ch in tail if ch in KEPT)
 
