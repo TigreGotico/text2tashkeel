@@ -41,6 +41,15 @@ alignment never drifts. The default `rawi-ensemble` follows the same shape
 with one extra wrinkle: its ONNX returns the already-gated class directly
 (output `gated_cls`), so step 3 is one `session.run` over the fused graph.
 
+The fused graph returns a class, not scores, so the constraints apply after
+the decision. `orthography.project_class` keeps the vocalic marks of the class
+and puts in the orthographic marks of the source. When no class spells that
+combination, it takes the nearest class that the constraints allow: the class
+with the fewest marks added or removed, then the shortest class, then the
+lowest class id. The result is a class from `allowed_classes`, so a written
+hamza or madda stays in the output. A mark set that no class spells, such as
+a hamza above and a hamza below on one letter, keeps the model's class.
+
 ## 4.2 The ONNX contract
 
 Each model carries only the network. Tokenization and mark-application stay
