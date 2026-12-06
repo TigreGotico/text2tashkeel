@@ -28,10 +28,31 @@ def test_pausal_rules(marked, spoken, rule):
     assert pausal(marked) == spoken, rule
 
 
-@pytest.mark.parametrize("word", ["هُوَ", "هِيَ", "نَحْنُ", "أَنْتَ", "الَّذِي", "حَيْثُ"])
-def test_lexical_final_vowels_survive(word):
-    """A pronoun's final vowel is part of the word, not a case ending."""
-    assert pausal(word) == word
+# The module drops the vowel and writes no sukūn in its place.
+@pytest.mark.parametrize("marked,spoken,source", [
+    # Ghalāyīnī vol. 2 p. 134: «قلت هُو وهي بإسكان الواو والياء»;
+    # Wright II §230 Rem. b, p. 373: pausal form of هُوَ is هُو.
+    ("هُوَ", "هُو", "Ghalāyīnī v2 p134; Wright II §230"),
+    ("هِيَ", "هِي", "Ghalāyīnī v2 p134"),
+    # No source names proclitics: the rule applies to the end of the word.
+    ("وَهُوَ", "وَهُو", "Ghalāyīnī v2 p134"),
+    ("فَهِيَ", "فَهِي", "Ghalāyīnī v2 p134"),
+    # Ghalāyīnī vol. 2 p. 133: mabnī words «وقفت عليه بالسكون أو بهاء السكت».
+    ("ذَلِكَ", "ذَلِك", "Ghalāyīnī v2 p133"),
+    ("بِذَلِكَ", "بِذَلِك", "Ghalāyīnī v2 p133"),
+    ("حَيْثُ", "حَيْث", "Ghalāyīnī v2 p133 (حيث)"),
+    ("نَحْنُ", "نَحْن", "Ghalāyīnī v2 p133 (pronouns)"),
+    ("أَنْتَ", "أَنْت", "Ghalāyīnī v2 p133 (أنتْ)"),
+    # Ibn ʿAqīl vol. 2 p. 518: قبل and بعد take no hāʾ al-sakt, only sukūn.
+    ("قَبْلُ", "قَبْل", "Ibn ʿAqīl v2 p518"),
+    # Ghalāyīnī vol. 2 p. 126 lists أين among words paused by dropping the vowel.
+    ("أَيْنَ", "أَيْن", "Ghalāyīnī v2 p126"),
+    # Wright II §230 Rem. b: the pausal form of أَنَا is أَنَا (long vowel).
+    ("أَنَا", "أَنَا", "Wright II §230"),
+    ("الَّذِي", "الَّذِي", "ends in a long vowel"),
+])
+def test_mabni_words_lose_the_final_vowel(marked, spoken, source):
+    assert pausal(marked) == spoken, source
 
 
 # ─── scope ──────────────────────────────────────────────────────────────
@@ -88,15 +109,23 @@ def test_diacritizer_defaults_to_the_full_form():
     ("مَدْرَسَةٌ", "مَدْرَسَة"),
     ("مَدْرَسَةٍ", "مَدْرَسَة"),
     ("كِتَابًا", "كِتَابَا"),
-    ("هُوَ", "هُوَ"),
-    ("هِيَ", "هِيَ"),
-    ("وَهُوَ", "وَهُوَ"),
-    ("فَهِيَ", "فَهِيَ"),
+    ("هُوَ", "هُو"),
+    ("هِيَ", "هِي"),
+    ("وَهُوَ", "وَهُو"),
+    ("فَهِيَ", "فَهِي"),
     ("زَهْوٌ", "زَهْو"),
     ("دَخَلْتُ مَدْرَسَةً", "دَخَلْت مَدْرَسَة"),
-    ("قَالَ وَهُوَ", "قَال وَهُوَ"),
-    ("قَالَتْ فَهِيَ", "قَالَتْ فَهِيَ"),
+    ("قَالَ وَهُوَ", "قَال وَهُو"),
+    ("قَالَتْ فَهِيَ", "قَالَتْ فَهِي"),
 ])
+# Pronoun rows: Ghalāyīnī vol. 2 p. 134; Wright II §230 Rem. b, p. 373.
 def test_ta_marbuta_tanwin_fath_and_prefixed_pronoun(marked, spoken):
     assert pausal(marked) == spoken
     assert pausal(marked, phrase_final_only=True).endswith(spoken.split()[-1])
+
+
+def test_scope_unchanged_phrase_final_only():
+    """phrase_final_only changes only the last word of each phrase."""
+    out = pausal("قَالَ هُوَ. رَأَيْتُ ذَلِكَ", phrase_final_only=True)
+    assert out == "قَالَ هُو. رَأَيْتُ ذَلِك"
+    assert pausal("هُوَ قَالَ ذَلِكَ") == "هُو قَال ذَلِك"
