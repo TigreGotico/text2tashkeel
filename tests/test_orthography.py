@@ -96,6 +96,22 @@ def test_projection_keeps_the_vowel_and_fixes_the_letter():
     assert project_class(classes, 3, {MADDA}) == 5  # → madda alone, no ḥaraka
 
 
+def test_projection_without_a_matching_class_picks_the_nearest_allowed_class():
+    """No class spells tanwīn + hamza, so the hamza wins and the vowel goes."""
+    classes = ["", "َ", "ٔ", "ٔ" + "َ", "ً"]
+    got = project_class(classes, 4, {"ٔ"})
+    assert got in allowed_classes(classes, {"ٔ"})
+    assert got == 2
+
+
+def test_projection_never_restores_a_hamza_when_restoration_is_off():
+    classes = ["", "َ", "ٔ" + "ً"]
+    got = project_class(classes, 2, set(), allow_restoration=False)
+    assert got in allowed_classes(classes, set(), allow_restoration=False)
+    assert got == 0
+    assert project_class(classes, 2, set(), allow_restoration=True) == 2
+
+
 def test_pin_prefers_the_class_that_says_it_once():
     """rawi's vocabulary contains duplicate-mark classes (kasra+kasra+shadda).
 
@@ -109,3 +125,10 @@ def test_pin_prefers_the_class_that_says_it_once():
 
 def test_the_two_mark_classes_do_not_overlap():
     assert not (ORTHOGRAPHIC_MARKS & VOCALIC_MARKS)
+
+
+def test_projection_keeps_the_prediction_when_no_class_is_allowed():
+    # Hamza above and hamza below on one letter: no class spells that set.
+    for model in ("rawi-ensemble", "rawi-v2-int8"):
+        out = Diacritizer(model).diacritize("سإٔل")
+        assert out[0] == "س" and out.rstrip("\u064b\u064c\u064d\u064e\u064f\u0650\u0651\u0652").endswith("ل")

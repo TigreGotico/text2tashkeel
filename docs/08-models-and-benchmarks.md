@@ -105,7 +105,7 @@ A large gap between the two values shows a model that writes the sukun where the
 ## 8.5 Known limits
 
 - The rawi models remove Quranic marks, the maddah and a mark at the start of the input ([#56](https://github.com/TigreGotico/text2tashkeel/issues/56)).
-- `rawi-ensemble` removes a hamza that the input spells: ئ becomes ي ([#58](https://github.com/TigreGotico/text2tashkeel/issues/58)).
+- `rawi-ensemble` and `rawi-fasih` keep each hamza that the input spells. When no class spells the predicted vowel with that hamza, the letter gets the nearest allowed class, and the vowel can change ([#58](https://github.com/TigreGotico/text2tashkeel/issues/58)).
 - A short sentence can get no marks ([#60](https://github.com/TigreGotico/text2tashkeel/issues/60)).
 - A model in `UNCONSTRAINED` can change the letters of the input in the default call.
 
