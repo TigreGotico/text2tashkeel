@@ -2,7 +2,7 @@
 
 import unicodedata
 
-from text2tashkeel._models import _is_arabic_letter, _strip
+from text2tashkeel._baselines import _is_arabic_letter, _strip
 
 
 def test_strip_removes_all_harakat():
