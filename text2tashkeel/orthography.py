@@ -141,6 +141,7 @@ def project_class(
 
     Nearest rule: when no class spells that combination, take the allowed class
     with the fewest marks added or removed, then the shortest, then the lowest id.
+    When no class is allowed (a mark set no class spells), keep the prediction.
     """
     here = _orthographic(marks_here)
     predicted_marks = set(classes[predicted])
@@ -157,4 +158,6 @@ def project_class(
     if projected >= 0:
         return projected
     allowed = allowed_classes(classes, marks_here, allow_restoration)
+    if not allowed:  # no class spells this mark set, e.g. hamza above and below together
+        return predicted
     return min(allowed, key=lambda i: (len(set(classes[i]) ^ want), len(classes[i]), i))

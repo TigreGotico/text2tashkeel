@@ -125,3 +125,10 @@ def test_pin_prefers_the_class_that_says_it_once():
 
 def test_the_two_mark_classes_do_not_overlap():
     assert not (ORTHOGRAPHIC_MARKS & VOCALIC_MARKS)
+
+
+def test_projection_keeps_the_prediction_when_no_class_is_allowed():
+    # Hamza above and hamza below on one letter: no class spells that set.
+    for model in ("rawi-ensemble", "rawi-v2-int8"):
+        out = Diacritizer(model).diacritize("سإٔل")
+        assert out[0] == "س" and out.rstrip("\u064b\u064c\u064d\u064e\u064f\u0650\u0651\u0652").endswith("ل")

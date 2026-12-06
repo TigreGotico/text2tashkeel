@@ -46,8 +46,9 @@ the decision. `orthography.project_class` keeps the vocalic marks of the class
 and puts in the orthographic marks of the source. When no class spells that
 combination, it takes the nearest class that the constraints allow: the class
 with the fewest marks added or removed, then the shortest class, then the
-lowest class id. The result is always a class from `allowed_classes`, so a
-written hamza or madda stays in the output.
+lowest class id. The result is a class from `allowed_classes`, so a written
+hamza or madda stays in the output. A mark set that no class spells, such as
+a hamza above and a hamza below on one letter, keeps the model's class.
 
 ## 4.2 The ONNX contract
 
