@@ -1,5 +1,17 @@
 # Changelog
 
+## [4.0.0a1](https://github.com/TigreGotico/text2tashkeel/tree/4.0.0a1) (2026-12-06)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/3.0.1a1...4.0.0a1)
+
+**Breaking changes:**
+
+- fix!: pausal drops the final short vowel of every word [\#81](https://github.com/TigreGotico/text2tashkeel/pull/81) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
+**Merged pull requests:**
+
+- fix: the constraint projection never keeps a forbidden class [\#80](https://github.com/TigreGotico/text2tashkeel/pull/80) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [3.0.1a1](https://github.com/TigreGotico/text2tashkeel/tree/3.0.1a1) (2026-12-06)
 
 [Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/3.0.0a1...3.0.1a1)
