@@ -17,7 +17,7 @@ text2tashkeel has one API over eleven diacritization models. This page tells wha
 | `rawi-ensemble` | rawi-v2 network decides where, rawi-v3 value head decides which; one INT8 ONNX graph | yes | yes | TigreGotico, [`TigreGotico/rawi-ensemble`](https://huggingface.co/TigreGotico/rawi-ensemble) |
 | `rawi-v2` | BiLSTM, 75 classes over NFD | no (Hugging Face, `hf` extra) | yes | TigreGotico, [`TigreGotico/rawi-v2`](https://huggingface.co/TigreGotico/rawi-v2) |
 | `rawi-v2-int8` | `rawi-v2`, INT8 | yes | yes | quantized from `rawi-v2` |
-| `rawi-v3-int8` | BiLSTM with a presence head (where) and a value head (which), INT8 | yes | no | quantized from [`TigreGotico/rawi-v3`](https://huggingface.co/TigreGotico/rawi-v3) |
+| `rawi-v3-int8` | BiLSTM with a presence head (where) and a value head (which), INT8 | yes | yes | quantized from [`TigreGotico/rawi-v3`](https://huggingface.co/TigreGotico/rawi-v3) |
 | `bilstm` | BiLSTM with Bahdanau attention | no (Hugging Face, `hf` extra) | no | Zain Mahmood, MIT |
 | `libtashkeel` | character and hint encoder | no (Hugging Face, `hf` extra) | no | Musharraf Omer, MIT |
 | `shakkala-int8` | Shakkala v3, three BiLSTM layers, INT8 | no (Hugging Face, `hf` extra) | no | Ahmad Barqawi, MIT |
@@ -107,7 +107,7 @@ A large gap between the two values shows a model that writes the sukun where the
 - The rawi models remove Quranic marks, the maddah and a mark at the start of the input ([#56](https://github.com/TigreGotico/text2tashkeel/issues/56)).
 - `rawi-ensemble` removes a hamza that the input spells: ئ becomes ي ([#58](https://github.com/TigreGotico/text2tashkeel/issues/58)).
 - A short sentence can get no marks ([#60](https://github.com/TigreGotico/text2tashkeel/issues/60)).
-- A model with no constraint decoder can change the letters of the input in the default call ([#53](https://github.com/TigreGotico/text2tashkeel/issues/53)).
+- A model in `UNCONSTRAINED` can change the letters of the input in the default call.
 
 ---
 

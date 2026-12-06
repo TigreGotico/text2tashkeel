@@ -18,7 +18,7 @@ DEFAULT_MODEL                         # 'rawi-ensemble'
 len(available_models())               # 11
 available_models(bundled_only=True)   # ['rawi-ensemble', 'rawi-v2-int8', 'rawi-v3-int8']
 sorted(EXTERNAL)                      # ['barq', 'rawi-fasih']
-sorted(UNCONSTRAINED)                 # ['barq', 'bilstm', 'catt-ed-int8', 'catt-int8', 'libtashkeel', 'rawi-v3-int8', 'shakkala-int8']
+sorted(UNCONSTRAINED)                 # ['barq', 'bilstm', 'catt-ed-int8', 'catt-int8', 'libtashkeel', 'shakkala-int8']
 ```
 
 - `available_models(bundled_only=False) -> list[str]` gives the 11 names: `rawi-ensemble`, `rawi-v2`, `rawi-v2-int8`, `rawi-v3-int8`, `bilstm`, `libtashkeel`, `shakkala-int8`, `catt-int8`, `catt-ed-int8`, `rawi-fasih`, `barq`. With `bundled_only=True`, it gives only the names in `BUNDLED`.
@@ -45,7 +45,7 @@ Diacritizer(model="rawi-ensemble", providers=None, waqf=False,
 | `respect_existing` | `None` (on) | The model keeps each mark that the input has. |
 | `allow_restoration` | `None` (off) | The model can add a hamza to a letter that has none, for example `أ` for a bare `ا`. |
 
-The three constraint flags apply to `rawi-ensemble`, `rawi-v2`, `rawi-v2-int8` and `rawi-fasih`. `None` gives the default. A constraint flag that is not `None` on a name in `UNCONSTRAINED` raises `ValueError` at once. With the default flags, the output with each Arabic mark removed is equal to the input with each Arabic mark removed.
+The three constraint flags apply to `rawi-ensemble`, `rawi-v2`, `rawi-v2-int8`, `rawi-v3-int8` and `rawi-fasih`. `None` gives the default. A constraint flag that is not `None` on a name in `UNCONSTRAINED` raises `ValueError` at once. With the default flags, the output with each Arabic mark removed is equal to the input with each Arabic mark removed.
 
 The onnxruntime session loads on the first call. A constraint flag that is not `None` loads it in the constructor.
 

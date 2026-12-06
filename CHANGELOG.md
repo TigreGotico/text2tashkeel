@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.0.1a1](https://github.com/TigreGotico/text2tashkeel/tree/3.0.1a1) (2026-12-06)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/3.0.0a1...3.0.1a1)
+
+**Merged pull requests:**
+
+- fix: rawi-v3 decodes under the letter constraints [\#78](https://github.com/TigreGotico/text2tashkeel/pull/78) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [3.0.0a1](https://github.com/TigreGotico/text2tashkeel/tree/3.0.0a1) (2026-12-05)
 
 [Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/2.0.0a3...3.0.0a1)
@@ -233,6 +241,14 @@
 **Merged pull requests:**
 
 - feat: waqf mode — drop the iʿrāb, leaving the form that is spoken [\#7](https://github.com/TigreGotico/text2tashkeel/pull/7) ([JarbasAl](https://github.com/JarbasAl))
+
+## [0.1.0](https://github.com/TigreGotico/text2tashkeel/tree/0.1.0) (2026-06-07)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/0.1.0a2...0.1.0)
+
+## [0.1.0a2](https://github.com/TigreGotico/text2tashkeel/tree/0.1.0a2) (2026-06-07)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/67698d9fd75869ba2a494bf687d7723475453c5d...0.1.0a2)
 
 
 

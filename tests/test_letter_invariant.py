@@ -33,10 +33,21 @@ def test_output_keeps_every_character(model, text):
     assert strip(_diacritizer(model).diacritize(text)) == strip(text)
 
 
-# rawi-v3 has no constraint decoder: it writes a hamza on the madda alef.
-@pytest.mark.xfail(strict=True, reason="TigreGotico/text2tashkeel#53")
+# TigreGotico/text2tashkeel#53: rawi-v3 wrote a hamza on the madda alef.
 def test_rawi_v3_keeps_a_madda():
     assert strip(Diacritizer("rawi-v3-int8").diacritize("آمن")) == "آمن"
+
+
+def test_rawi_v3_keeps_a_written_vowel():
+    # The model alone gives كَتَابِ; the written kasra stays.
+    assert Diacritizer("rawi-v3-int8").diacritize("كِتاب").startswith("كِ")
+    assert Diacritizer("rawi-v3-int8", respect_existing=False).diacritize("كِتاب").startswith("كَ")
+
+
+@pytest.mark.parametrize("text, restored", [("امام", "أَمَامَ"), ("الى", "إِلَى")])
+def test_rawi_v3_restores_a_hamza_only_when_allowed(text, restored):
+    assert Diacritizer("rawi-v3-int8", allow_restoration=True).diacritize(text) == restored
+    assert strip(Diacritizer("rawi-v3-int8", allow_restoration=False).diacritize(text)) == text
 
 
 HARAKAT = {chr(c) for c in range(0x64B, 0x653)} | {"ٰ"}
@@ -49,3 +60,17 @@ def test_default_model_keeps_a_written_hamza():
     text = "قال له مهنئا بولد"
     out = unicodedata.normalize("NFC", Diacritizer().diacritize(text))
     assert "".join(c for c in out if c not in HARAKAT) == text
+
+
+@pytest.mark.parametrize("text, kept", [("قرأ", "أ"), ("مبدأ", "أ")])
+def test_rawi_v3_keeps_a_hamza_where_its_gate_is_closed(text, kept):
+    out = Diacritizer("rawi-v3-int8").diacritize(text)
+    assert strip(out) == text and kept in out
+
+
+def test_rawi_v3_has_no_logits_or_decode():
+    d = Diacritizer("rawi-v3-int8")
+    with pytest.raises(NotImplementedError, match="rawi-v3-int8"):
+        d.logits("كتب")
+    with pytest.raises(NotImplementedError, match="rawi-v3-int8"):
+        d.decode("كتب", [1, 1, 1])
