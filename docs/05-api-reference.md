@@ -90,7 +90,7 @@ The same as `Diacritizer(model).diacritize(text)`, with one shared `Diacritizer`
 
 ## `pausal(text, phrase_final_only=False) -> str`
 
-Removes the case and mood ending of each Arabic word of vowelled *text*, which gives the pausal (waqf) form. Latin letters, digits, punctuation and white space do not change. With `phrase_final_only=True`, only the last word before punctuation or the end of the text changes.
+Removes the final short vowel or tanwīn of each Arabic word of vowelled *text*, which gives the pausal (waqf) form. Words with a fixed ending, for example هُوَ and ذَلِكَ, also lose the final short vowel. Tanwīn fatḥ becomes a long ā. The function writes no sukūn in place of the vowel. Latin letters, digits, punctuation and white space do not change. With `phrase_final_only=True`, only the last word before punctuation or the end of the text changes.
 
 ```python
 from text2tashkeel import pausal
