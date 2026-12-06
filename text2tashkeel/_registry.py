@@ -69,7 +69,7 @@ EXTERNAL = frozenset({"rawi-fasih", "barq"})
 
 # A constraint flag on these models raises ValueError; they can change a letter.
 UNCONSTRAINED = frozenset({
-    "rawi-v3-int8", "bilstm", "libtashkeel", "shakkala-int8", "catt-int8", "catt-ed-int8", "barq",
+    "bilstm", "libtashkeel", "shakkala-int8", "catt-int8", "catt-ed-int8", "barq",
 })
 
 _ARCHS = {
@@ -176,7 +176,7 @@ def build_backend(model: str, providers=None, *,
     if not shared.constrained:
         raise ValueError(
             f"model {model!r} ignores {', '.join(flags)}; these constraints need "
-            f"a model that decodes with them: rawi-v2, rawi-v2-int8, rawi-ensemble"
+            f"a model that decodes with them: rawi-v2, rawi-v2-int8, rawi-v3-int8, rawi-ensemble"
         )
     constraints = tuple(d if v is None else v for v, d in zip(requested.values(), _DEFAULT_CONSTRAINTS))
     if constraints == _DEFAULT_CONSTRAINTS:

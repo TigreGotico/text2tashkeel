@@ -1,14 +1,14 @@
 """A constraint flag the model cannot honour raises; it is never dropped.
 
-rawi-v3-int8, bilstm and libtashkeel decode without the orthography constraints.
+bilstm and libtashkeel decode without the orthography constraints.
 """
 import pytest
 
 from text2tashkeel import Diacritizer
 from text2tashkeel._registry import build_backend
 
-IGNORING = ["rawi-v3-int8", "bilstm", "libtashkeel"]
-HONOURING = ["rawi-ensemble", "rawi-v2-int8"]
+IGNORING = ["bilstm", "libtashkeel"]
+HONOURING = ["rawi-ensemble", "rawi-v2-int8", "rawi-v3-int8"]
 
 
 @pytest.mark.parametrize("model", IGNORING)

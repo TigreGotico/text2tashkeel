@@ -129,14 +129,18 @@ class _RawiBackend(_RawiVocab):
         return _render(text, bare, pred, self.i2a)
 
 
-class _RawiV3Backend(_RawiVocab):
+class _RawiV3Backend(_RawiBackend):
     """rawi V3: a presence head (does this letter carry a mark?) and a value head
-    (which mark?) on one BiLSTM."""
-
+    (which mark?) on one BiLSTM. The constraints mask the value head. The gate
+    decides where a mark goes, except on a letter whose written mark the
+    constraints keep: the gate is open there."""
 
     def __init__(self, onnx_path: Path, vocab_path: Path, threshold: float = 0.5,
-                 providers=None) -> None:
-        super().__init__(onnx_path, vocab_path, providers)
+                 providers=None, preserve_orthography: bool = True,
+                 respect_existing: bool = True,
+                 allow_restoration: bool = False) -> None:
+        super().__init__(onnx_path, vocab_path, providers, preserve_orthography,
+                         respect_existing, allow_restoration)
         self.threshold = threshold
 
     def _predict(self, text: str):
@@ -145,7 +149,17 @@ class _RawiV3Backend(_RawiVocab):
             return bare, None, None
         pres, val = self.sess.run(["presence", "value"], {"input": self._ids(bare)})
         gate = (1.0 / (1.0 + np.exp(-pres[0]))) > self.threshold
-        return bare, gate, val[0].argmax(-1)
+        logits = val[0]
+        if not (self.preserve_orthography or self.respect_existing):
+            return bare, gate, logits.argmax(-1)
+        _, src_marks = source_marks(text, self._normalize)
+        classes = self.classes
+        for i, marks in enumerate(src_marks):
+            if ((self.preserve_orthography and marks & _ORTHO_MARKS)
+                    or (self.respect_existing and marks - _ORTHO_MARKS
+                        and pinned_class(classes, marks) >= 0)):
+                gate[i] = True
+        return bare, gate, self._constrained_argmax(text, logits)
 
     def diacritize(self, text: str) -> str:
         bare, gate, cls = self._predict(text)
