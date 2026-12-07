@@ -16,14 +16,14 @@ from text2tashkeel._baselines import (
 from text2tashkeel._rawi import _RawiBackend, _RawiV3Backend, _StitchedEnsembleBackend
 
 _ARCHS = {
-    "rawi": lambda f, thr, p: _RawiBackend(f[0], f[1], p),
-    "two-head": lambda f, thr, p: _RawiV3Backend(f[0], f[1], thr, p),
-    "stitched": lambda f, thr, p: _StitchedEnsembleBackend(f[0], f[1], p),
-    "bilstm": lambda f, thr, p: _BilstmBackend(f[0], p),
-    "libtashkeel": lambda f, thr, p: _LibtashkeelBackend(f[0], f[1], p),
-    "catt": lambda f, thr, p: _CattBackend(f[0], p),
-    "catt-ed": lambda f, thr, p: _CattEDBackend(f[0], f[1], p),
-    "shakkala": lambda f, thr, p: _ShakkalaBackend(f[0], f[1], f[2], p),
+    "rawi": lambda f, thr, runtime: _RawiBackend(f[0], f[1], runtime),
+    "two-head": lambda f, thr, runtime: _RawiV3Backend(f[0], f[1], thr, runtime),
+    "stitched": lambda f, thr, runtime: _StitchedEnsembleBackend(f[0], f[1], runtime),
+    "bilstm": lambda f, thr, runtime: _BilstmBackend(f[0], runtime),
+    "libtashkeel": lambda f, thr, runtime: _LibtashkeelBackend(f[0], f[1], runtime),
+    "catt": lambda f, thr, runtime: _CattBackend(f[0], runtime),
+    "catt-ed": lambda f, thr, runtime: _CattEDBackend(f[0], f[1], runtime),
+    "shakkala": lambda f, thr, runtime: _ShakkalaBackend(f[0], f[1], f[2], runtime),
 }
 
 
@@ -76,8 +76,8 @@ def _files(model: str) -> list:
 
 def _constructor(row: _Model):
     if row.arch == "barq":
-        return lambda p: _external.BarqBackend()
-    return lambda p: _ARCHS[row.arch]([f.path() for f in row.files], 0.5, p)
+        return lambda runtime: _external.BarqBackend()
+    return lambda runtime: _ARCHS[row.arch]([f.path() for f in row.files], 0.5, runtime)
 
 
 _REGISTRY = {name: _constructor(row) for name, row in _MODELS.items()}
@@ -134,7 +134,7 @@ def register_model(name: str, onnx_path, vocab_path=None, *, arch: str = "rawi",
     if arch == "shakkala":
         files[1:] = [str(Path(vocab_path) / f) for f in _SHAKKALA_VOCABS]
     factory = _ARCHS[arch]
-    _REGISTRY[name] = lambda p: factory(files, threshold, p)
+    _REGISTRY[name] = lambda runtime: factory(files, threshold, runtime)
     _LOCAL[name] = [x for x in (onnx_path, vocab_path) if x is not None]
     _build.cache_clear()
 

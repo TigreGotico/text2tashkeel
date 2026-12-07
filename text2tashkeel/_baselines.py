@@ -57,8 +57,8 @@ class _BilstmBackend(_hub._Backend):
     _WINDOW = 400
     _CORE, _CONTEXT = 300, 100
 
-    def __init__(self, onnx_path: Path, providers=None) -> None:
-        self.sess = _hub._session(onnx_path, providers)
+    def __init__(self, onnx_path: Path, runtime=None) -> None:
+        self.sess = _hub._session(onnx_path, runtime)
 
     def _run(self, s: str):
         ids = np.array([[_BILSTM_C2I.get(c, _BILSTM_UNK) for c in s]], dtype=np.int64)
@@ -92,13 +92,13 @@ class _LibtashkeelBackend(_hub._Backend):
 
     _NUMERALS = set("0123456789٠١٢٣٤٥٦٧٨٩")
 
-    def __init__(self, onnx_path: Path, maps_path: Path, providers=None) -> None:
+    def __init__(self, onnx_path: Path, maps_path: Path, runtime=None) -> None:
         m = json.loads(Path(maps_path).read_text(encoding="utf-8"))
         self.inmap = m["input"]
         self.no_hint = m["hint"][""]
         self.id2target = {v: k for k, v in m["target"].items()}
         self.pad_id = self.inmap["_"]
-        self.sess = _hub._session(onnx_path, providers)
+        self.sess = _hub._session(onnx_path, runtime)
 
     def _run(self, text: str):
         """(characters the model does not read, marks per read character), or
@@ -145,12 +145,12 @@ class _ShakkalaBackend(_hub._Backend):
 
     _MAXLEN = 315
 
-    def __init__(self, onnx_path: Path, in_vocab_path, out_vocab_path, providers=None) -> None:
+    def __init__(self, onnx_path: Path, in_vocab_path, out_vocab_path, runtime=None) -> None:
         self.i2v = json.loads(Path(in_vocab_path).read_text(encoding="utf-8"))
         out = json.loads(Path(out_vocab_path).read_text(encoding="utf-8"))
         self.o2v = {int(k): v for k, v in out.items()}
         self.unk = self.i2v["<UNK>"]
-        self.sess = _hub._session(onnx_path, providers)
+        self.sess = _hub._session(onnx_path, runtime)
         self.input_name = self.sess.get_inputs()[0].name
 
     def diacritize(self, text: str) -> str:
@@ -181,7 +181,7 @@ class _CattBackend(_hub._Backend):
     _CHUNK = 500
     _MODEL_CHAR = {"ٱ": "ا"}
 
-    def __init__(self, onnx_path: Path, providers=None) -> None:
+    def __init__(self, onnx_path: Path, runtime=None) -> None:
         from text2tashkeel._vendor.catt import TashkeelTokenizer
         from text2tashkeel._vendor.catt.bw2ar import uni2buck
         self.tok = TashkeelTokenizer()
@@ -190,10 +190,10 @@ class _CattBackend(_hub._Backend):
         self.pad = self.tok.letters_map["<PAD>"]
         self.space = self.tok.letters_map[" "]
         self.nt = self.tok.tashkeel_map[self.tok.no_tashkeel_tag]
-        self._open(onnx_path, providers)
+        self._open(onnx_path, runtime)
 
-    def _open(self, onnx_path, providers):
-        self.sess = _hub._session(onnx_path, providers)
+    def _open(self, onnx_path, runtime):
+        self.sess = _hub._session(onnx_path, runtime)
 
     def diacritize(self, text: str) -> str:
         s = _strip(text)
@@ -249,15 +249,15 @@ class _CattEDBackend(_CattBackend):
     # The decode time grows with the square of the length.
     _CHUNK = 150
 
-    def __init__(self, encoder_path: Path, decoder_path: Path, providers=None) -> None:
+    def __init__(self, encoder_path: Path, decoder_path: Path, runtime=None) -> None:
         self.decoder_path = decoder_path
-        super().__init__(encoder_path, providers)
+        super().__init__(encoder_path, runtime)
         self.trg_pad = self.tok.tashkeel_map["<PAD>"]
         self.bos = self.tok.tashkeel_map["<BOS>"]
 
-    def _open(self, onnx_path, providers):
-        self.enc = _hub._session(onnx_path, providers)
-        self.dec = _hub._session(self.decoder_path, providers)
+    def _open(self, onnx_path, runtime):
+        self.enc = _hub._session(onnx_path, runtime)
+        self.dec = _hub._session(self.decoder_path, runtime)
 
     @staticmethod
     def _pad_mask(q, k, qp, kp):
