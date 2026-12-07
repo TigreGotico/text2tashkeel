@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.1.0a1](https://github.com/TigreGotico/text2tashkeel/tree/5.1.0a1) (2026-12-07)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/5.0.0a1...5.1.0a1)
+
+**Merged pull requests:**
+
+- feat: the orthography constraint functions are public [\#97](https://github.com/TigreGotico/text2tashkeel/pull/97) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [5.0.0a1](https://github.com/TigreGotico/text2tashkeel/tree/5.0.0a1) (2026-12-07)
 
 [Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/4.1.0a3...5.0.0a1)
