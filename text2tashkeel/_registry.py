@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from functools import lru_cache
 from pathlib import Path
 from typing import Callable, NamedTuple
@@ -177,7 +178,9 @@ def build_backend(model: str, providers=None, *,
                   preserve_orthography: bool | None = None,
                   respect_existing: bool | None = None,
                   allow_restoration: bool | None = None):
-    """The cached backend for *model*, or a fresh one for non-default constraints.
+    """The cached backend for *model*, or a copy of it for non-default constraints.
+
+    A copy shares the onnxruntime session of the cached backend.
 
     A constraint left at ``None`` takes its default. A constraint set on an
     unconstrained model raises :class:`ValueError`.
@@ -204,6 +207,6 @@ def build_backend(model: str, providers=None, *,
         )
     if constraints == _DEFAULT_CONSTRAINTS:
         return shared
-    fresh = _load(model, list(providers) if providers else None)
+    fresh = copy.copy(shared)  # shares the session and the vocabulary
     fresh.preserve_orthography, fresh.respect_existing, fresh.allow_restoration = constraints
     return fresh

@@ -47,7 +47,7 @@ Diacritizer(model="rawi-ensemble", providers=None, waqf=False,
 
 The three constraint flags apply to `rawi-ensemble`, `rawi-v2`, `rawi-v2-int8`, `rawi-v3-int8` and `rawi-fasih`. `None` gives the default. A constraint flag that is not `None` on a name in `UNCONSTRAINED` raises `ValueError` at once. With the default flags, the output with each Arabic mark removed is equal to the input with each Arabic mark removed.
 
-The onnxruntime session loads on the first call. A constraint flag that is not `None` loads it in the constructor.
+The onnxruntime session loads on the first call. A constraint flag that is not `None` loads it in the constructor. `Diacritizer` objects of one model and one `providers` value share one session, with or without constraint flags.
 
 ```python
 from text2tashkeel import Diacritizer

@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.1.0a3](https://github.com/TigreGotico/text2tashkeel/tree/4.1.0a3) (2026-12-07)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/4.1.0a2...4.1.0a3)
+
+**Merged pull requests:**
+
+- perf: one NFD pass per call and one session per constrained model [\#93](https://github.com/TigreGotico/text2tashkeel/pull/93) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [4.1.0a2](https://github.com/TigreGotico/text2tashkeel/tree/4.1.0a2) (2026-12-07)
 
 [Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/4.1.0a1...4.1.0a2)

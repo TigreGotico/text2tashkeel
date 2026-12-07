@@ -98,7 +98,7 @@ class Diacritizer:
             bare, logits = self._load()._logits(text)
         except NotImplementedError as e:
             raise NotImplementedError(f"model {self.model!r} {e}") from None
-        return bare, logits, self._load().classes
+        return bare, logits, list(self._load().classes)
 
     def decode(self, bare: str, classes_per_char) -> str:
         """Recompose *bare* with one class id per character, as the model does."""

@@ -21,9 +21,9 @@ def _nfd(text: str) -> str:
     return unicodedata.normalize("NFD", text)
 
 
-def _bare(text: str) -> str:
-    """The NFD base characters of *text*: the model input."""
-    return "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn")
+def _bare(nfd: str) -> str:
+    """The base characters of NFD text: the model input."""
+    return "".join(c for c in nfd if unicodedata.category(c) != "Mn")
 
 
 class _RawiVocab(_hub._Backend):
@@ -34,16 +34,12 @@ class _RawiVocab(_hub._Backend):
         self.c2i = dict(v["char_to_idx"])
         self.i2d = {i: s for s, i in dict(v["diac_to_idx"]).items()}
         self.i2a = _arabic_classes(self.i2d)
+        self.classes = tuple(self.i2d[i] for i in range(len(self.i2d)))
         self.unk = self.c2i.get("<UNK>", 1)
         self.sess = _hub._session(onnx_path, providers)
 
     def _ids(self, bare: str) -> np.ndarray:
         return np.array([[self.c2i.get(c, self.unk) for c in bare]], dtype=np.int64)
-
-    @property
-    def classes(self):
-        """The diacritic class strings, indexed by class id."""
-        return [self.i2d[i] for i in range(len(self.i2d))]
 
 
 class _RawiBackend(_RawiVocab):
@@ -65,23 +61,27 @@ class _RawiBackend(_RawiVocab):
 
     def _logits(self, text: str):
         """(bare_chars, logits[T, C]) on the NFD base sequence, before any decision."""
-        bare = _bare(text)
+        bare = _bare(_nfd(text))
         if not bare:
             return bare, None
-        return bare, self.sess.run(["output"], {"input": self._ids(bare)})[0][0]
+        return bare, self._run(bare)
 
-    def _predict(self, text: str):
-        """(bare_chars, class per char). The constraints mask the classes that
-        contradict the source before the argmax (see text2tashkeel/orthography.py)."""
-        bare, logits = self._logits(text)
-        if logits is None:
+    def _run(self, bare: str):
+        return self.sess.run(["output"], {"input": self._ids(bare)})[0][0]
+
+    def _predict(self, nfd: str):
+        """(bare_chars, class per char) of NFD text. The constraints mask the classes
+        that contradict the source before the argmax (see text2tashkeel/orthography.py)."""
+        bare = _bare(nfd)
+        if not bare:
             return bare, None
+        logits = self._run(bare)
         if not (self.preserve_orthography or self.respect_existing):
             return bare, logits.argmax(-1)
-        return bare, self._constrained_argmax(text, logits)
+        return bare, self._constrained_argmax(nfd, logits)
 
-    def _constrained_argmax(self, text: str, logits):
-        bare, src_marks = source_marks(text, _nfd)
+    def _constrained_argmax(self, nfd: str, logits):
+        bare, src_marks = source_marks(nfd, str)
         classes = self.classes
         mask = np.ones(logits.shape, dtype=bool)
         fixed = {}
@@ -123,10 +123,11 @@ class _RawiBackend(_RawiVocab):
         return unicodedata.normalize("NFC", out)
 
     def diacritize(self, text: str) -> str:
-        bare, pred = self._predict(text)
+        nfd = _nfd(text)
+        bare, pred = self._predict(nfd)
         if not bare:
             return text
-        return _render(text, bare, pred, self.i2a)
+        return _render(nfd, bare, pred, self.i2a)
 
 
 class _RawiV3Backend(_RawiBackend):
@@ -147,8 +148,8 @@ class _RawiV3Backend(_RawiBackend):
     _logits = _hub._Backend._logits
     decode = _hub._Backend.decode
 
-    def _predict(self, text: str):
-        bare = _bare(text)
+    def _predict(self, nfd: str):
+        bare = _bare(nfd)
         if not bare:
             return bare, None, None
         pres, val = self.sess.run(["presence", "value"], {"input": self._ids(bare)})
@@ -156,27 +157,28 @@ class _RawiV3Backend(_RawiBackend):
         logits = val[0]
         if not (self.preserve_orthography or self.respect_existing):
             return bare, gate, logits.argmax(-1)
-        _, src_marks = source_marks(text, _nfd)
+        _, src_marks = source_marks(nfd, str)
         classes = self.classes
         for i, marks in enumerate(src_marks):
             if ((self.preserve_orthography and marks & _ORTHO_MARKS)
                     or (self.respect_existing and marks - _ORTHO_MARKS
                         and pinned_class(classes, marks) >= 0)):
                 gate[i] = True
-        return bare, gate, self._constrained_argmax(text, logits)
+        return bare, gate, self._constrained_argmax(nfd, logits)
 
     def diacritize(self, text: str) -> str:
-        bare, gate, cls = self._predict(text)
+        nfd = _nfd(text)
+        bare, gate, cls = self._predict(nfd)
         if not bare:
             return text
-        return _render(text, bare, cls, self.i2a, gate)
+        return _render(nfd, bare, cls, self.i2a, gate)
 
 
-def _kept_marks(text: str) -> list[str]:
-    """Per base char of the NFD text: the non-Arabic marks on it (é keeps its
+def _kept_marks(nfd: str) -> list[str]:
+    """Per base char of NFD text: the non-Arabic marks on it (é keeps its
     acute)."""
     kept = []
-    for c in unicodedata.normalize("NFD", text):
+    for c in nfd:
         if unicodedata.category(c) != "Mn":
             kept.append("")
         elif kept and not _is_arabic_mark(c):
@@ -194,11 +196,12 @@ def _arabic_classes(i2d: dict) -> dict:
     return {i: "".join(c for c in s if _is_arabic_mark(c)) for i, s in i2d.items()}
 
 
-def _render(text: str, bare: str, cls, i2a: dict, gate=None) -> str:
+def _render(nfd: str, bare: str, cls, i2a: dict, gate=None) -> str:
     """Recompose *bare* with one class per letter and the source's own
-    non-Arabic marks. A letter whose *gate* is False gets no class."""
+    non-Arabic marks, which *nfd* (the NFD source) holds. A letter whose *gate*
+    is False gets no class."""
     out = []
-    for i, (ch, kept, c) in enumerate(zip(bare, _kept_marks(text), cls)):
+    for i, (ch, kept, c) in enumerate(zip(bare, _kept_marks(nfd), cls)):
         out.append(ch + kept)
         if unicodedata.category(ch).startswith("L") and (gate is None or gate[i]):
             out.append(i2a[int(c)])
@@ -222,7 +225,8 @@ class _StitchedEnsembleBackend(_RawiVocab):
         self.allow_restoration = allow_restoration
 
     def diacritize(self, text: str) -> str:
-        bare = _bare(text)
+        nfd = _nfd(text)
+        bare = _bare(nfd)
         if not bare:
             return text
         cls = list(self.sess.run(["gated_cls"], {"input": self._ids(bare)})[0][0])
@@ -230,7 +234,7 @@ class _StitchedEnsembleBackend(_RawiVocab):
         # The graph gives a decision, not logits, so the constraints project the
         # decided class instead of masking.
         if self.preserve_orthography or self.respect_existing:
-            _, src_marks = source_marks(text, _nfd)
+            _, src_marks = source_marks(nfd, str)
             classes = self.classes
             for i, ch in enumerate(bare):
                 if not unicodedata.category(ch).startswith("L"):
@@ -245,4 +249,4 @@ class _StitchedEnsembleBackend(_RawiVocab):
                     cls[i] = project_class(
                         classes, int(cls[i]), marks, self.allow_restoration)
 
-        return _render(text, bare, cls, self.i2a)
+        return _render(nfd, bare, cls, self.i2a)
