@@ -112,6 +112,18 @@ def test_a_letter_keeps_the_vowel_of_its_hamza_or_madda_class(text, index, word)
     assert Diacritizer("rawi-ensemble").diacritize(text).split()[index] == word
 
 
+def test_a_hamza_alif_keeps_a_shadda():
+    """سأّل: the written hamza alif takes the shadda that the model gives."""
+    d = Diacritizer("rawi-ensemble")
+    bare, logits, classes = d.logits("سأل")
+    doubled = pinned_class(classes, {"\u064e", "\u0651", "\u0654"})
+    logits = logits.copy()
+    logits[1, doubled] = logits.max() + 1
+    cls = d._load()._constrained_argmax(unicodedata.normalize("NFD", "سأل"), logits)
+    assert int(cls[1]) == doubled
+    assert "\u0651" in d.decode(bare, cls)
+
+
 def test_the_argmax_of_gated_logits_is_gated_cls():
     backend = Diacritizer("rawi-ensemble")._load()
     chars = 0

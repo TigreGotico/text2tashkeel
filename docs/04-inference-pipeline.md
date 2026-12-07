@@ -39,8 +39,8 @@ return nfc(out)                                       # ⑤ recompose to NFC
 rawi, 15 for bilstm). There is one prediction per base character, so the
 alignment never drifts. The default `rawi-ensemble` follows the same shape: the
 constraints mask its `gated_logits` output before the argmax, and step 3 is one
-`session.run` over the fused graph. A letter in `ALIFS` (ا, آ) takes no
-class with a shadda. On a letter with no hamza or madda and restoration off, each
+`session.run` over the fused graph. A bare ا or ٱ (`ALIFS`) takes no
+class with a shadda; an alif with a hamza can take one. On a letter with no hamza or madda and restoration off, each
 class with a hamza or a madda gives its logit to the class with the same vowel and
 neither, so the vowel of the model stays when the mask removes the hamza or madda.
 

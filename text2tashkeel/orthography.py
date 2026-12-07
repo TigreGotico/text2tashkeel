@@ -47,8 +47,8 @@ MADDA = "ٓ"
 
 #: An alif never geminates, and shadda marks a geminate. Sibawayh, al-Kitāb (ed. Hārūn) IV, idghām:
 #: «لأن الألف لا تدغم في الألف»; Ibn Jinnī, Sirr ṣināʿat al-iʿrāb II: «لأن الألف لا تدغم أبدا»;
-#: Wright, Grammar I §11 Rem. b.
-ALIFS = frozenset({"ا", "آ"})
+#: Wright, Grammar I §11 Rem. b. A hamza alif geminates (Rem. c: سَأَّلَ), so the rule skips it.
+ALIFS = frozenset({"ا", "ٱ"})
 SHADDA = "ّ"
 
 #: Marks the writing OMITS: what the reader supplies, and what a diacritizer is for.
@@ -97,7 +97,8 @@ def allowed_classes(
     * The source carries none → the model is free, and may restore one
       (``allow_restoration``), because a defectively-spelled alif is a real thing
       these models are built to fix.
-    * A *letter* in :data:`ALIFS` takes no class with a shadda.
+    * A *letter* in :data:`ALIFS` with no orthographic mark takes no class with a
+      shadda and no orthographic mark.
     """
     here = _orthographic(marks_here)
     if MADDA in here:
@@ -110,8 +111,8 @@ def allowed_classes(
         allowed = list(range(len(classes)))
     else:
         allowed = [i for i, c in enumerate(classes) if not _orthographic(c)]
-    if letter in ALIFS:
-        return [i for i in allowed if SHADDA not in classes[i]]
+    if letter in ALIFS and not here:
+        return [i for i in allowed if SHADDA not in classes[i] or _orthographic(classes[i])]
     return allowed
 
 
