@@ -132,7 +132,7 @@ Gives `True` when each file of the model is on disk: in the wheel, in the Huggin
 | Exception | Raised when |
 | :--- | :--- |
 | `Text2TashkeelError` | The base class of the two exceptions below. |
-| `ModelDownloadError` | A file is not on disk and its download failed: no network, no `hf` extra, or a wrong sha256. |
+| `ModelDownloadError` | A file is not on disk and its download failed: no network, no `hf` extra, or a wrong sha256. A file that ships in the wheel and is missing from the install raises it with no request: reinstall the package. |
 | `ModelLoadError` | The files are on disk, but they did not load, for example a corrupt ONNX file. |
 
 The message names the model. `__cause__` holds the network or file error. The model loads at the first `.diacritize`, `.logits` or `.backend` call, so the exception comes from that call.

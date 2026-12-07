@@ -36,11 +36,12 @@ def test_flag_on_a_model_that_honours_it_is_applied(model):
 
 def test_allowed_class_wins_when_its_logit_is_minus_infinity():
     import numpy as np
+    from text2tashkeel._rawi import _nfd
     from text2tashkeel.orthography import allowed_classes, source_marks
 
     backend = build_backend("rawi-v2-int8", preserve_orthography=True, respect_existing=False)
     text = "ؤئء"
-    bare, marks = source_marks(text, backend._normalize)
+    bare, marks = source_marks(text, _nfd)
     logits = np.full((len(bare), len(backend.classes)), -np.inf, dtype=np.float32)
     logits[:, 0] = 0.0
     out = backend._constrained_argmax(text, logits)

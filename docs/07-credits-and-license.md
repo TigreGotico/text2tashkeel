@@ -2,7 +2,7 @@
 
 <!-- agent-hint:
 covers: the author, source and licence of each model and of the corpus
-source: text2tashkeel/_hub.py (_HF_SOURCES), text2tashkeel/_external.py, LICENSE
+source: text2tashkeel/_registry.py (_MODELS), text2tashkeel/_hub.py, text2tashkeel/_external.py, LICENSE
 generated: no
 verify: pytest -q tests/test_docs.py
 see: 08-models-and-benchmarks.md, 12-install-models-cli.md

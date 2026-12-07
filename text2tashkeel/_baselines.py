@@ -22,10 +22,6 @@ def _strip(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFC", text) if c not in _STRIP)
 
 
-def _is_arabic_letter(c: str) -> bool:
-    return "ء" <= c <= "ي"
-
-
 # The trained tokenizer and label map of bilstm (tests/test_vocab.py locks them).
 _BILSTM_LETTERS = "ءآأؤإئابةتثجحخدذرزسشصضطظعغ" "ـفقكلمنهوي"
 _BILSTM_PUNCT = " .,،؛:؟!()-\"'\n"
@@ -95,51 +91,30 @@ class _LibtashkeelBackend(_hub._Backend):
     """Port of mush42/libtashkeel's pure-prediction path (no hints, no taskeen)."""
 
     _NUMERALS = set("0123456789٠١٢٣٤٥٦٧٨٩")
-    _DIAC = {chr(c) for c in (1618, 1617, 1614, 1615, 1616, 1611, 1612, 1613)}
 
     def __init__(self, onnx_path: Path, maps_path: Path, providers=None) -> None:
         m = json.loads(Path(maps_path).read_text(encoding="utf-8"))
         self.inmap = m["input"]
-        self.hintmap = m["hint"]
+        self.no_hint = m["hint"][""]
         self.id2target = {v: k for k, v in m["target"].items()}
         self.pad_id = self.inmap["_"]
         self.sess = _hub._session(onnx_path, providers)
 
-    def _to_valid(self, text: str):
-        valid, removed = [], set()
-        for c in text:
-            if c in self.inmap or c in self._DIAC:
-                valid.append(c)
-            elif c in self._NUMERALS:
-                valid.append("#")
-            else:
-                removed.add(c)
-        return "".join(valid), removed
-
-    def _split_chars_diac(self, text: str):
-        text = text.lstrip("".join(self._DIAC))
-        clean, diac, pend = [], [], ""
-        for c in list(text) + [" "]:
-            if c in self._DIAC:
-                pend += c
-            else:
-                clean.append(c)
-                diac.append(pend)
-                pend = ""
-        clean.pop()
-        diac.pop(0)
-        diac = [d if d in self.hintmap else "" for d in diac]
-        return "".join(clean), diac
-
     def _run(self, text: str):
         """(characters the model does not read, marks per read character), or
         (removed, None) when no character is read."""
-        valid, removed = self._to_valid(text)
-        clean, hints = self._split_chars_diac(valid)
+        clean, removed = [], set()
+        for c in text:
+            if c in self.inmap:
+                clean.append(c)
+            elif c in self._NUMERALS:
+                clean.append("#")
+            else:
+                removed.add(c)
         if not clean:
             return removed, None
         ci = np.array([[self.inmap[c] for c in clean]], dtype=np.int64)
-        di = np.array([[self.hintmap[h] for h in hints]], dtype=np.int64)
+        di = np.full_like(ci, self.no_hint)
         il = np.array([len(clean)], dtype=np.int64)
         pred = self.sess.run(
             ["predictions"],
@@ -154,8 +129,6 @@ class _LibtashkeelBackend(_hub._Backend):
             return text
         out, it = [], iter(diacs)
         for c in text:
-            if c in self._DIAC:
-                continue
             if c in removed:
                 out.append(c)
             else:
@@ -279,7 +252,6 @@ class _CattEDBackend(_CattBackend):
     def __init__(self, encoder_path: Path, decoder_path: Path, providers=None) -> None:
         self.decoder_path = decoder_path
         super().__init__(encoder_path, providers)
-        self.src_pad = self.pad
         self.trg_pad = self.tok.tashkeel_map["<PAD>"]
         self.bos = self.tok.tashkeel_map["<BOS>"]
 
@@ -295,12 +267,12 @@ class _CattEDBackend(_CattBackend):
         input_ids, _ = self.tok.encode(s, test_match=False)
         src = input_ids[None, :].astype(np.int64)
         enc_src = self.enc.run(None, {"src": src,
-                                      "src_mask": self._pad_mask(src, src, self.src_pad, self.src_pad)})[0]
+                                      "src_mask": self._pad_mask(src, src, self.pad, self.pad)})[0]
         trg = np.array([[self.bos]], dtype=np.int64)
         for _ in range(src.shape[1] - 1):
             causal = np.tril(np.ones((trg.shape[1], trg.shape[1]))).astype(bool)
             trg_mask = self._pad_mask(trg, trg, self.trg_pad, self.trg_pad) & causal
-            src_trg_mask = self._pad_mask(trg, src, self.trg_pad, self.src_pad)
+            src_trg_mask = self._pad_mask(trg, src, self.trg_pad, self.pad)
             preds = self.dec.run(None, {"trg": trg, "enc_src": enc_src,
                                         "trg_mask": trg_mask, "src_trg_mask": src_trg_mask})[0]
             trg = np.concatenate([trg, preds[:, -1, :].argmax(-1)[:, None]], axis=1)

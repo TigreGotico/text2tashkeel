@@ -8,8 +8,8 @@ class Text2TashkeelError(Exception):
 class ModelDownloadError(Text2TashkeelError):
     """A model file is not in the wheel or the cache, and the download failed.
 
-    ``__cause__`` holds the network error, the missing ``hf`` extra, or the
-    sha256 mismatch. ``source`` names the file that failed.
+    ``__cause__`` holds the network error, the missing ``hf`` extra, the
+    sha256 mismatch, or a bundled file missing from the install. ``source`` names the file that failed.
     """
 
     def __init__(self, model_id: str, source: str, cause: Exception) -> None:
@@ -17,8 +17,7 @@ class ModelDownloadError(Text2TashkeelError):
         self.source = source
         self.cause = cause
         super().__init__(
-            f"Could not fetch {source} for model {model_id!r} ({cause}). Check the "
-            f"network, or select a model in BUNDLED, which needs no download."
+            f"Could not fetch {source} for model {model_id!r} ({cause})."
         )
 
     def __reduce__(self):

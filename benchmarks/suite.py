@@ -234,14 +234,12 @@ def _cpu_model() -> str:
 
 def model_files(name: str) -> list[dict]:
     """The files of *name* in the registry, downloaded when the cache has no copy."""
-    from text2tashkeel import _external, _hub, _registry
+    from text2tashkeel import _registry
 
-    if name == "barq":  # its files depend on the platform and on two environment paths
+    paths = []
+    if name == "barq":  # an environment path replaces a download
         paths = [os.environ[v] for v in ("TEXT2TASHKEEL_BARQ_LIB", "TEXT2TASHKEEL_BARQ_MODEL") if os.environ.get(v)]
-        paths += [_external.fetch(f) for f in _external.BarqBackend.files() if f]
-    else:
-        hub_files, external_files = _registry._FILES[name]
-        paths = [_hub._model_path(f) for f in hub_files] + [_external.fetch(f) for f in external_files]
+    paths += [f.path() for f in _registry._files(name) if f]
     return [{"file": Path(f).name, "bytes": os.path.getsize(f), "sha256": _sha256(f)} for f in paths]
 
 

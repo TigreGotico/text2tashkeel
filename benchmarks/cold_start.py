@@ -23,21 +23,6 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = Path(__file__).resolve().parent / "results" / "cold_start.json"
 SENTENCE = "ذهب الولد الى المدرسة"
 
-# The weight files that each model loads: names for `_hub._model_path`, or ("external", name).
-FILES = {
-    "rawi-ensemble": ["rawi_ensemble.int8.onnx", "rawi_v2.vocab.json"],
-    "rawi-v2": ["rawi_v2.onnx", "rawi_v2.vocab.json"],
-    "rawi-v2-int8": ["rawi_v2.int8.onnx", "rawi_v2.vocab.json"],
-    "rawi-v3-int8": ["rawi_v3.int8.onnx", "rawi_v2.vocab.json"],
-    "bilstm": ["bilstm.onnx"],
-    "libtashkeel": ["libtashkeel.onnx", "libtashkeel.maps.json"],
-    "shakkala-int8": ["shakkala.int8.onnx", "shakkala.in_vocab.json", "shakkala.out_vocab.json"],
-    "catt-int8": ["catt.int8.onnx"],
-    "catt-ed-int8": ["catt_ed_encoder.int8.onnx", "catt_ed_decoder.int8.onnx"],
-    "rawi-fasih": [("external", "rawi_fasih.onnx"), "rawi_v2.vocab.json"],
-    "barq": [("external", "libbarq.so"), ("external", "barq.tash")],
-}
-
 CHILD = """
 import json, sys, time
 t0 = time.perf_counter()
@@ -66,14 +51,14 @@ def child(code: str, args: list[str], e: dict) -> str:
 
 
 def file_bytes(name: str, e: dict) -> list[dict]:
-    code = ("import json, os, sys\nfrom text2tashkeel import _hub, _external\nout = []\n"
-            "for spec in json.loads(sys.argv[1]):\n"
-            "    path = _external.fetch(spec[1]) if isinstance(spec, list) else _hub._model_path(spec)\n"
+    code = ("import json, os, sys\nfrom text2tashkeel import _external, _hub, _registry\nout = []\n"
+            "for f in _registry._files(sys.argv[1]):\n"
+            "    path = f.path()\n"
             "    where = 'repo' if path.startswith(str(_hub._MODELS_DIR)) else "
-            "('external cache' if isinstance(spec, list) else 'hf cache')\n"
+            "('external cache' if isinstance(f, _external.ExternalFile) else 'hf cache')\n"
             "    out.append({'file': os.path.basename(path), 'bytes': os.path.getsize(path), 'from': where})\n"
             "print(json.dumps(out))\n")
-    return json.loads(child(code, [json.dumps(FILES[name])], e))
+    return json.loads(child(code, [name], e))
 
 
 def cpu_name() -> str:

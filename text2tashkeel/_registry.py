@@ -4,58 +4,82 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Callable, NamedTuple
 
 from text2tashkeel import _external, _hub
+from text2tashkeel._hub import HubFile
 from text2tashkeel.errors import ModelDownloadError, ModelLoadError, Text2TashkeelError
 from text2tashkeel._baselines import (
     _BilstmBackend, _CattBackend, _CattEDBackend, _LibtashkeelBackend, _ShakkalaBackend,
 )
 from text2tashkeel._rawi import _RawiBackend, _RawiV3Backend, _StitchedEnsembleBackend
 
-_REGISTRY = {
-    "rawi-ensemble": lambda p: _StitchedEnsembleBackend(
-        _hub._model_path("rawi_ensemble.int8.onnx"), _hub._model_path("rawi_v2.vocab.json"), p
-    ),
-    "rawi-v2": lambda p: _RawiBackend(
-        _hub._model_path("rawi_v2.onnx"), _hub._model_path("rawi_v2.vocab.json"), p
-    ),
-    "rawi-v2-int8": lambda p: _RawiBackend(
-        _hub._model_path("rawi_v2.int8.onnx"), _hub._model_path("rawi_v2.vocab.json"), p
-    ),
-    "rawi-v3-int8": lambda p: _RawiV3Backend(
-        _hub._model_path("rawi_v3.int8.onnx"), _hub._model_path("rawi_v2.vocab.json"), 0.5, p
-    ),
-    "bilstm": lambda p: _BilstmBackend(_hub._model_path("bilstm.onnx"), p),
-    "libtashkeel": lambda p: _LibtashkeelBackend(
-        _hub._model_path("libtashkeel.onnx"), _hub._model_path("libtashkeel.maps.json"), p
-    ),
-    "shakkala-int8": lambda p: _ShakkalaBackend(
-        _hub._model_path("shakkala.int8.onnx"), _hub._model_path("shakkala.in_vocab.json"),
-        _hub._model_path("shakkala.out_vocab.json"), p
-    ),
-    "catt-int8": lambda p: _CattBackend(_hub._model_path("catt.int8.onnx"), p),
-    "catt-ed-int8": lambda p: _CattEDBackend(
-        _hub._model_path("catt_ed_encoder.int8.onnx"), _hub._model_path("catt_ed_decoder.int8.onnx"), p),
-    # GPL-3.0, downloaded from upstream on first use. rawi-v3 fine-tuned for the Fasih voices.
-    "rawi-fasih": lambda p: _StitchedEnsembleBackend(
-        _external.fetch("rawi_fasih.onnx"), _hub._model_path("rawi_v2.vocab.json"), p
-    ),
-    "barq": lambda p: _external.BarqBackend(),
+_ARCHS = {
+    "rawi": lambda f, thr, p: _RawiBackend(f[0], f[1], p),
+    "two-head": lambda f, thr, p: _RawiV3Backend(f[0], f[1], thr, p),
+    "stitched": lambda f, thr, p: _StitchedEnsembleBackend(f[0], f[1], p),
+    "bilstm": lambda f, thr, p: _BilstmBackend(f[0], p),
+    "libtashkeel": lambda f, thr, p: _LibtashkeelBackend(f[0], f[1], p),
+    "catt": lambda f, thr, p: _CattBackend(f[0], p),
+    "catt-ed": lambda f, thr, p: _CattEDBackend(f[0], f[1], p),
+    "shakkala": lambda f, thr, p: _ShakkalaBackend(f[0], f[1], f[2], p),
 }
 
-# The files of each model: (Hugging Face or bundled files, external cache names).
-_FILES = {
-    "rawi-ensemble": (("rawi_ensemble.int8.onnx", "rawi_v2.vocab.json"), ()),
-    "rawi-v2": (("rawi_v2.onnx", "rawi_v2.vocab.json"), ()),
-    "rawi-v2-int8": (("rawi_v2.int8.onnx", "rawi_v2.vocab.json"), ()),
-    "rawi-v3-int8": (("rawi_v3.int8.onnx", "rawi_v2.vocab.json"), ()),
-    "bilstm": (("bilstm.onnx",), ()),
-    "libtashkeel": (("libtashkeel.onnx", "libtashkeel.maps.json"), ()),
-    "shakkala-int8": (("shakkala.int8.onnx", "shakkala.in_vocab.json", "shakkala.out_vocab.json"), ()),
-    "catt-int8": (("catt.int8.onnx",), ()),
-    "catt-ed-int8": (("catt_ed_encoder.int8.onnx", "catt_ed_decoder.int8.onnx"), ()),
-    "rawi-fasih": (("rawi_v2.vocab.json",), ("rawi_fasih.onnx",)),
+
+class _Model(NamedTuple):
+    """A built-in model: its ``_ARCHS`` key, its files in the order the arch takes
+    them, and whether it decodes with the constraint flags."""
+
+    arch: str
+    files: tuple | Callable[[], list]
+    constrained: bool
+
+
+_RAWI_VOCAB = HubFile("rawi_v2.vocab.json")
+_SHAKKALA = "TigreGotico/shakkala-diacritizer"
+_CATT = "TigreGotico/catt-diacritizer"
+# Upstream names of the two Shakkala vocab files; register_model reads them from a directory.
+_SHAKKALA_VOCABS = ("input_vocab_to_int.json", "output_int_to_vocab.json")
+
+_MODELS = {
+    "rawi-ensemble": _Model("stitched", (HubFile("rawi_ensemble.int8.onnx"), _RAWI_VOCAB), True),
+    "rawi-v2": _Model("rawi", (HubFile("rawi_v2.onnx", "TigreGotico/rawi-v2"), _RAWI_VOCAB), True),
+    "rawi-v2-int8": _Model("rawi", (HubFile("rawi_v2.int8.onnx"), _RAWI_VOCAB), True),
+    "rawi-v3-int8": _Model("two-head", (HubFile("rawi_v3.int8.onnx"), _RAWI_VOCAB), True),
+    "bilstm": _Model("bilstm", (HubFile("bilstm.onnx", "TigreGotico/bilstm-diacritizer"),), False),
+    "libtashkeel": _Model("libtashkeel", (
+        HubFile("libtashkeel.onnx", "TigreGotico/libtashkeel-diacritizer"),
+        HubFile("libtashkeel.maps.json"),
+    ), False),
+    "shakkala-int8": _Model("shakkala", (
+        HubFile("shakkala.int8.onnx", _SHAKKALA, "shakkala_v3.int8.onnx"),
+        HubFile("shakkala.in_vocab.json", _SHAKKALA, _SHAKKALA_VOCABS[0]),
+        HubFile("shakkala.out_vocab.json", _SHAKKALA, _SHAKKALA_VOCABS[1]),
+    ), False),
+    "catt-int8": _Model("catt", (HubFile("catt.int8.onnx", _CATT, "catt_eo.int8.onnx"),), False),
+    "catt-ed-int8": _Model("catt-ed", (
+        HubFile("catt_ed_encoder.int8.onnx", _CATT), HubFile("catt_ed_decoder.int8.onnx", _CATT),
+    ), False),
+    # GPL-3.0, downloaded from upstream on first use. rawi-v3 fine-tuned for the Fasih voices.
+    "rawi-fasih": _Model("stitched", (_external.ExternalFile(_external.RAWI_FASIH), _RAWI_VOCAB), True),
+    # The platform and two environment paths select the files, and the backend fetches them.
+    "barq": _Model("barq", _external.BarqBackend.files, False),
 }
+
+
+def _files(model: str) -> list:
+    """The files of a built-in *model*; ``None`` for a file that this platform cannot get."""
+    files = _MODELS[model].files
+    return files() if callable(files) else list(files)
+
+
+def _constructor(row: _Model):
+    if row.arch == "barq":
+        return lambda p: _external.BarqBackend()
+    return lambda p: _ARCHS[row.arch]([f.path() for f in row.files], 0.5, p)
+
+
+_REGISTRY = {name: _constructor(row) for name, row in _MODELS.items()}
 
 # Paths of the models that register_model adds.
 _LOCAL = {}
@@ -63,28 +87,18 @@ _LOCAL = {}
 DEFAULT_MODEL = "rawi-ensemble"
 
 # Every weight ships inside the wheel.
-BUNDLED = frozenset({"rawi-ensemble", "rawi-v2-int8", "rawi-v3-int8"})
+BUNDLED = frozenset(
+    name for name, row in _MODELS.items()
+    if not callable(row.files) and all(isinstance(f, HubFile) and f.repo is None for f in row.files)
+)
 
-EXTERNAL = frozenset({"rawi-fasih", "barq"})
+EXTERNAL = frozenset(
+    name for name, row in _MODELS.items()
+    if callable(row.files) or any(isinstance(f, _external.ExternalFile) for f in row.files)
+)
 
 # A constraint flag on these models raises ValueError; they can change a letter.
-UNCONSTRAINED = frozenset({
-    "bilstm", "libtashkeel", "shakkala-int8", "catt-int8", "catt-ed-int8", "barq",
-})
-
-_ARCHS = {
-    "rawi": lambda onnx, vocab, thr, p: _RawiBackend(onnx, vocab, p),
-    "two-head": lambda onnx, vocab, thr, p: _RawiV3Backend(onnx, vocab, thr, p),
-    "stitched": lambda onnx, vocab, thr, p: _StitchedEnsembleBackend(onnx, vocab, p),
-    "bilstm": lambda onnx, vocab, thr, p: _BilstmBackend(onnx, p),
-    "libtashkeel": lambda onnx, vocab, thr, p: _LibtashkeelBackend(onnx, vocab, p),
-    "catt": lambda onnx, vocab, thr, p: _CattBackend(onnx, p),
-    "catt-ed": lambda onnx, vocab, thr, p: _CattEDBackend(onnx, vocab, p),
-    "shakkala": lambda onnx, vocab, thr, p: _ShakkalaBackend(
-        onnx, str(Path(vocab) / "input_vocab_to_int.json"),
-        str(Path(vocab) / "output_int_to_vocab.json"), p
-    ),
-}
+UNCONSTRAINED = frozenset(name for name, row in _MODELS.items() if not row.constrained)
 
 
 def available_models(bundled_only: bool = False) -> list[str]:
@@ -115,8 +129,11 @@ def register_model(name: str, onnx_path, vocab_path=None, *, arch: str = "rawi",
         raise ValueError(f"unknown arch {arch!r}; choose from {sorted(_ARCHS)}")
     onnx_path = str(onnx_path)
     vocab_path = str(vocab_path) if vocab_path is not None else None
+    files = [onnx_path, vocab_path]
+    if arch == "shakkala":
+        files[1:] = [str(Path(vocab_path) / f) for f in _SHAKKALA_VOCABS]
     factory = _ARCHS[arch]
-    _REGISTRY[name] = lambda p: factory(onnx_path, vocab_path, threshold, p)
+    _REGISTRY[name] = lambda p: factory(files, threshold, p)
     _LOCAL[name] = [x for x in (onnx_path, vocab_path) if x is not None]
     _build.cache_clear()
 
@@ -148,11 +165,7 @@ def is_cached(model: str) -> bool:
         return True
     if model in _LOCAL:
         return all(Path(p).exists() for p in _LOCAL[model])
-    if model == "barq":
-        return all(name and _external.is_cached(name) for name in _external.BarqBackend.files())
-    hub_files, external_files = _FILES[model]
-    return (all(_hub._cached_path(f) for f in hub_files)
-            and all(_external.is_cached(f) for f in external_files))
+    return all(f is not None and f.cached() for f in _files(model))
 
 
 # A model may not rewrite a letter the writing spells, may not overwrite a mark a

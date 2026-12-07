@@ -101,7 +101,7 @@ def test_model_files_cover_each_registry_name(monkeypatch, tmp_path):
         path.write_bytes(b"x")
         return str(path)
 
-    monkeypatch.setattr(_hub, "_model_path", stub)
+    monkeypatch.setattr(_hub, "_model_path", lambda file: stub(file.name))
     monkeypatch.setattr(_external, "fetch", stub)
     for name in _REGISTRY:
         assert suite.model_files(name), name

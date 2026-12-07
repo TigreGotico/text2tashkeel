@@ -4,24 +4,25 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import NamedTuple
 
 import onnxruntime as ort
 
 _MODELS_DIR = Path(__file__).parent / "models"
 
-# Local file name -> (Hugging Face repo, remote file name) of the files that the
-# wheel does not ship, fetched on first use with the `hf` extra.
-_HF_SOURCES = {
-    "rawi_v2.onnx":       ("TigreGotico/rawi-v2",                "rawi_v2.onnx"),
-    "bilstm.onnx":        ("TigreGotico/bilstm-diacritizer",     "bilstm.onnx"),
-    "libtashkeel.onnx":   ("TigreGotico/libtashkeel-diacritizer", "libtashkeel.onnx"),
-    "shakkala.int8.onnx":     ("TigreGotico/shakkala-diacritizer", "shakkala_v3.int8.onnx"),
-    "shakkala.in_vocab.json": ("TigreGotico/shakkala-diacritizer", "input_vocab_to_int.json"),
-    "shakkala.out_vocab.json":("TigreGotico/shakkala-diacritizer", "output_int_to_vocab.json"),
-    "catt.int8.onnx":         ("TigreGotico/catt-diacritizer",     "catt_eo.int8.onnx"),
-    "catt_ed_encoder.int8.onnx":   ("TigreGotico/catt-diacritizer", "catt_ed_encoder.int8.onnx"),
-    "catt_ed_decoder.int8.onnx":   ("TigreGotico/catt-diacritizer", "catt_ed_decoder.int8.onnx"),
-}
+class HubFile(NamedTuple):
+    """A model file. The wheel ships it when *repo* is ``None``; else it comes from the
+    Hugging Face *repo*, where its name is *remote* (default *name*)."""
+
+    name: str
+    repo: str | None = None
+    remote: str | None = None
+
+    def path(self) -> str:
+        return _model_path(self)
+
+    def cached(self) -> bool:
+        return _cached_path(self) is not None
 
 
 class _Backend:
@@ -46,36 +47,41 @@ class _DownloadFailed(Exception):
         self.cause = cause
 
 
-def _cached_path(filename: str) -> str | None:
+def _cached_path(file: HubFile) -> str | None:
     """The bundled file, else the file in the Hugging Face cache, else None. Makes no request."""
-    local = _MODELS_DIR / filename
+    local = _MODELS_DIR / file.name
     if local.exists():
         return str(local)
+    if file.repo is None:
+        return None
     try:
         from huggingface_hub import try_to_load_from_cache
     except ImportError:
         return None
-    cached = try_to_load_from_cache(*_HF_SOURCES[filename])
+    cached = try_to_load_from_cache(file.repo, file.remote or file.name)
     return cached if isinstance(cached, str) else None
 
 
-def _model_path(filename: str) -> str:
+def _model_path(file: HubFile) -> str:
     """The bundled file, else the cached file, else the file downloaded from its Hugging Face repo.
 
     A cached file makes no request. A download that cannot reach the Hub fails
     after one metadata request of ``HF_HUB_ETAG_TIMEOUT`` seconds (default 10):
     ``hf_hub_download`` alone retries an unreachable Hub for minutes.
     """
-    cached = _cached_path(filename)
+    cached = _cached_path(file)
     if cached:
         return cached
-    repo, remote = _HF_SOURCES[filename]
+    repo, remote = file.repo, file.remote or file.name
+    if repo is None:
+        raise _DownloadFailed(file.name, FileNotFoundError(
+            f"{file.name!r} ships in the wheel but is missing from the install; reinstall text2tashkeel"))
     source = f"{remote!r} from https://huggingface.co/{repo}"
     try:
         from huggingface_hub import constants, get_hf_file_metadata, hf_hub_download, hf_hub_url
     except ImportError as e:
         raise _DownloadFailed(
-            source, ImportError(f"{filename!r} is not in the wheel; install the extra: "
+            source, ImportError(f"{file.name!r} is not in the wheel; install the extra: "
                                 f"pip install text2tashkeel[hf]")
         ) from e
     try:
