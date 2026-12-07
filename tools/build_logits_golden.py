@@ -25,7 +25,7 @@ import numpy as np
 from text2tashkeel import Diacritizer, allowed_classes, pinned_class, source_marks
 from text2tashkeel._hub import HubFile, _model_path, _session
 from text2tashkeel._rawi import _gated_logits
-from text2tashkeel.orthography import ORTHOGRAPHIC_MARKS, VOCALIC_MARKS
+from text2tashkeel.orthography import ORTHOGRAPHIC_MARKS, VOCALIC_MARKS, hamza_folds
 
 ROOT = Path(__file__).parents[1]
 OUT = ROOT / "tests/data/logits_golden.json"
@@ -71,6 +71,7 @@ EDGE_CASES = [
     "كِتَابٌ",
     "مُدَرِّسَةٌ",
     "إن الله",
+    "اني اعلم ان الله",
     "\t\n",
 ]
 
@@ -88,6 +89,7 @@ def masked_argmax(text: str, logits, classes, preserve: bool, respect: bool, res
     if not (preserve or respect):
         return [_pick(row, range(len(row))) for row in logits]
     bare, marks = source_marks(unicodedata.normalize("NFD", text), str)
+    folds = hamza_folds(classes)
     out = []
     for row, ch, here in zip(logits, bare, marks):
         if not unicodedata.category(ch).startswith("L"):
@@ -97,7 +99,11 @@ def masked_argmax(text: str, logits, classes, preserve: bool, respect: bool, res
         if pin >= 0:
             out.append(pin)
         elif preserve:
-            allowed = allowed_classes(classes, here, restore)
+            allowed = allowed_classes(classes, here, restore, ch)
+            if not restore and not here & ORTHOGRAPHIC_MARKS:
+                row = row.copy()
+                for h, q in folds:
+                    row[q] = max(row[q], row[h])
             out.append(_pick(row, allowed) if allowed else 0)
         else:
             out.append(_pick(row, range(len(row))))

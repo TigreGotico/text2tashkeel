@@ -32,7 +32,7 @@ import onnxruntime as ort
 from text2tashkeel import allowed_classes, pinned_class
 from text2tashkeel._hub import HubFile, _model_path
 from text2tashkeel._rawi import GATE_MARGIN
-from text2tashkeel.orthography import ORTHOGRAPHIC_MARKS
+from text2tashkeel.orthography import ALIFS, ORTHOGRAPHIC_MARKS
 
 VOCAB = HubFile("rawi_v2.vocab.json")
 # The Hugging Face repositories of the members, and their PyTorch checkpoints.
@@ -227,13 +227,19 @@ def contract(onnx_path: str) -> dict:
                 "respect_existing: when the mark set has a mark that is not in orthographic_marks "
                 "and pinned has the full mark set, the class is that pinned class",
                 "preserve_orthography: else the argmax over the classes in allowed[restoration]"
-                "[orthographic subset of the mark set]; the first maximum wins (lowest id)",
+                "[orthographic subset of the mark set], without the classes that hold shadda "
+                "(U+0651) and no orthographic mark when the character is in no_shadda_letters and its "
+                "mark set has no orthographic mark; the first maximum wins (lowest id)",
+                "on a letter with no orthographic mark and restoration false, before that argmax: each "
+                "class with an orthographic mark gives its logit to the class with the same other "
+                "marks and none, which takes max(own logit, that class logit)",
                 "else the argmax over all classes",
                 "with preserve_orthography and respect_existing both off: the argmax over all "
                 "classes on each character, letter or not",
                 "an empty allowed list gives class 0",
             ],
             "orthographic_marks": _cps(ORTHOGRAPHIC_MARKS),
+            "no_shadda_letters": _cps(ALIFS),
             "allowed": {
                 str(restore).lower(): [{"marks": _cps(s), "classes": allowed_classes(classes, s, restore)}
                                        for s in subsets]

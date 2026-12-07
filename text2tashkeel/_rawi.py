@@ -13,7 +13,7 @@ import numpy as np
 
 from text2tashkeel import _hub
 from text2tashkeel.orthography import (
-    ORTHOGRAPHIC_MARKS as _ORTHO_MARKS, allowed_classes, pinned_class, project_class, source_marks,
+    ALIFS, ORTHOGRAPHIC_MARKS as _ORTHO_MARKS, allowed_classes, hamza_folds, pinned_class, project_class, source_marks,
 )
 
 
@@ -63,6 +63,7 @@ class _RawiBackend(_RawiVocab):
         self.respect_existing = respect_existing
         self.allow_restoration = allow_restoration
         self._masks = {}
+        self._folds = hamza_folds(self.classes)
 
     def _logits(self, text: str):
         """(bare_chars, logits[T, C]) on the NFD base sequence, before any decision."""
@@ -90,6 +91,7 @@ class _RawiBackend(_RawiVocab):
         classes = self.classes
         mask = np.ones(logits.shape, dtype=bool)
         fixed = {}
+        folded = []
         for i, (ch, marks) in enumerate(zip(bare, src_marks)):
             if not unicodedata.category(ch).startswith("L"):
                 fixed[i] = 0
@@ -100,7 +102,13 @@ class _RawiBackend(_RawiVocab):
                     fixed[i] = pin
                     continue
             if self.preserve_orthography:
-                mask[i] = self._allowed(classes, marks)
+                mask[i] = self._allowed(classes, marks, ch)
+                if not self.allow_restoration and not marks & _ORTHO_MARKS:
+                    folded.append(i)
+        if folded:
+            logits = logits.copy()
+            for h, p in self._folds:
+                logits[folded, p] = np.maximum(logits[folded, p], logits[folded, h])
         # argmax takes the first maximum, so a tie goes to the lowest allowed id.
         masked = np.where(mask, logits, -np.inf)
         out = masked.argmax(-1)
@@ -111,11 +119,12 @@ class _RawiBackend(_RawiVocab):
             out[i] = c
         return out
 
-    def _allowed(self, classes, marks) -> np.ndarray:
-        key = (frozenset(marks), self.allow_restoration)
+    def _allowed(self, classes, marks, letter) -> np.ndarray:
+        letter = letter if letter in ALIFS else ""
+        key = (frozenset(marks), self.allow_restoration, letter)
         if key not in self._masks:
             mask = np.zeros(len(classes), dtype=bool)
-            mask[allowed_classes(classes, marks, self.allow_restoration)] = True
+            mask[allowed_classes(classes, marks, self.allow_restoration, letter)] = True
             self._masks[key] = mask
         return self._masks[key]
 
@@ -228,32 +237,29 @@ def _render(nfd: str, bare: str, cls, i2a: dict, gate=None) -> str:
     return unicodedata.normalize("NFC", "".join(out))
 
 
-class _StitchedEnsembleBackend(_RawiVocab):
+class _StitchedEnsembleBackend(_RawiBackend):
     """rawi-v2 gate and rawi-v3 value head in one ONNX graph (see
-    tools/build_ensemble_v2v3_onnx.py); output `gated_cls` is one class id per
-    position. The gate inside the graph decodes without the constraints."""
-
-    constrained = True
+    tools/build_ensemble_v2v3_onnx.py). The constraints mask its ``gated_logits``
+    output before the argmax, as for the other rawi backends. A graph with no
+    ``gated_logits`` (rawi-fasih) gives only the ``gated_cls`` decision, and the
+    constraints project that decision instead."""
 
     def __init__(self, onnx_path: Path, vocab_path: Path, runtime=None,
                  preserve_orthography: bool = True,
                  respect_existing: bool = True,
                  allow_restoration: bool = False) -> None:
-        super().__init__(onnx_path, vocab_path, runtime)
-        self.preserve_orthography = preserve_orthography
-        self.respect_existing = respect_existing
-        self.allow_restoration = allow_restoration
+        super().__init__(onnx_path, vocab_path, runtime, preserve_orthography,
+                         respect_existing, allow_restoration)
+        self.has_logits = "gated_logits" in {o.name for o in self.sess.get_outputs()}
 
-    def _logits(self, text: str):
-        """The ``gated_logits`` output: see :func:`_gated_logits`."""
-        if "gated_logits" not in {o.name for o in self.sess.get_outputs()}:
+    def _run(self, bare: str):
+        if not self.has_logits:
             raise NotImplementedError("has no gated_logits output in its ONNX file")
-        bare = _bare(_nfd(text))
-        if not bare:
-            return bare, None
-        return bare, self.sess.run(["gated_logits"], {"input": self._ids(bare)})[0][0]
+        return self.sess.run(["gated_logits"], {"input": self._ids(bare)})[0][0]
 
     def diacritize(self, text: str) -> str:
+        if self.has_logits:
+            return super().diacritize(text)
         nfd = _nfd(text)
         bare = _bare(nfd)
         if not bare:

@@ -9,7 +9,7 @@ import pytest
 
 from text2tashkeel import Diacritizer
 from text2tashkeel.orthography import (
-    MADDA, ORTHOGRAPHIC_MARKS, VOCALIC_MARKS, allowed_classes, pinned_class,
+    MADDA, ORTHOGRAPHIC_MARKS, VOCALIC_MARKS, allowed_classes, hamza_folds, pinned_class,
     project_class,
 )
 
@@ -87,6 +87,22 @@ def test_a_silent_letter_leaves_the_model_free():
     classes = ["", "َ", "ٔ", MADDA]
     assert allowed_classes(classes, set(), allow_restoration=True) == [0, 1, 2, 3]
     assert allowed_classes(classes, set(), allow_restoration=False) == [0, 1]
+
+
+def test_an_alif_takes_no_shadda():
+    classes = ["", "َ", "َّ", "ٔ", "ٔ" + "َّ"]
+    for letter in ("ا", "ٱ"):
+        assert allowed_classes(classes, set(), False, letter) == [0, 1]
+        assert allowed_classes(classes, set(), True, letter) == [0, 1, 3, 4]
+    # a hamza alif geminates, as in سَأَّالٌ (Wright I §11 Rem. c)
+    assert allowed_classes(classes, {"ٔ"}, False, "ا") == [3, 4]
+    assert allowed_classes(classes, set(), True, "ى") == [0, 1, 2, 3, 4]
+    assert allowed_classes(classes, set(), True, "ن") == [0, 1, 2, 3, 4]
+
+
+def test_each_hamza_class_folds_into_the_class_with_its_vowel():
+    classes = ["", "َ", "ِ", "ٔ", "ٔ" + "َ", "ِ" + "ٕ", MADDA]
+    assert hamza_folds(classes) == [(3, 0), (4, 1), (5, 2), (6, 0)]
 
 
 def test_projection_keeps_the_vowel_and_fixes_the_letter():

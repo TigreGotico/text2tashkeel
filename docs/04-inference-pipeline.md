@@ -37,12 +37,15 @@ return nfc(out)                                       # ⑤ recompose to NFC
 
 `N` is the number of base characters, and `C` is the class count (75 for
 rawi, 15 for bilstm). There is one prediction per base character, so the
-alignment never drifts. The default `rawi-ensemble` follows the same shape
-with one extra wrinkle: its ONNX returns the already-gated class directly
-(output `gated_cls`), so step 3 is one `session.run` over the fused graph.
+alignment never drifts. The default `rawi-ensemble` follows the same shape: the
+constraints mask its `gated_logits` output before the argmax, and step 3 is one
+`session.run` over the fused graph. A bare ا or ٱ (`ALIFS`) takes no
+class with a shadda; an alif with a hamza can take one. On a letter with no hamza or madda and restoration off, each
+class with a hamza or a madda gives its logit to the class with the same vowel and
+neither, so the vowel of the model stays when the mask removes the hamza or madda.
 
-The fused graph returns a class, not scores, so the constraints apply after
-the decision. `orthography.project_class` keeps the vocalic marks of the class
+`rawi-fasih` returns only a class (output `gated_cls`), not scores, so the
+constraints apply after the decision. `orthography.project_class` keeps the vocalic marks of the class
 and puts in the orthographic marks of the source. When no class spells that
 combination, it takes the nearest class that the constraints allow: the class
 with the fewest marks added or removed, then the shortest class, then the
