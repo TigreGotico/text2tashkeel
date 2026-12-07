@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.2.0a1](https://github.com/TigreGotico/text2tashkeel/tree/5.2.0a1) (2026-12-07)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/5.1.0a1...5.2.0a1)
+
+**Merged pull requests:**
+
+- feat: logits for the default model, with a sidecar contract and a golden file [\#99](https://github.com/TigreGotico/text2tashkeel/pull/99) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [5.1.0a1](https://github.com/TigreGotico/text2tashkeel/tree/5.1.0a1) (2026-12-07)
 
 [Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/5.0.0a1...5.1.0a1)
