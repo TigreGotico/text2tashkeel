@@ -69,17 +69,22 @@ def _mismatches(model):
     return bad
 
 
-@pytest.mark.parametrize("model", ["rawi-v3-int8", "rawi-v2-int8"])
+@pytest.mark.parametrize("model", ["rawi-ensemble", "rawi-v3-int8", "rawi-v2-int8"])
 def test_the_masked_argmax_of_the_logits_decodes_to_diacritize(model):
     assert _mismatches(model) == 0
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "rawi-ensemble projects its gated_cls decision onto the allowed classes (project_class); "
-    "the masked argmax of gated_logits picks the best allowed class, so a letter with a written "
-    "hamza where the gate says no mark gets a vowel in one and not in the other"))
-def test_the_masked_argmax_of_the_ensemble_logits_decodes_to_diacritize():
-    assert _mismatches("rawi-ensemble") == 0
+def test_rawi_ensemble_decodes_to_the_golden_classes():
+    checked = 0
+    for mode, (preserve, respect, restore) in GOLDEN["modes"].items():
+        backend = Diacritizer("rawi-ensemble", preserve_orthography=preserve, respect_existing=respect,
+                              allow_restoration=restore)._load()
+        for row in GOLDEN["inputs"]:
+            _, got = backend._predict(unicodedata.normalize("NFD", row["text"]))
+            kept = [(int(g), w) for g, w in zip(got if got is not None else [], row["int8"][mode]) if w != -1]
+            assert [g for g, _ in kept] == [w for _, w in kept], (row["text"], mode)
+            checked += len(kept)
+    assert checked == 27717
 
 
 def test_the_argmax_of_gated_logits_is_gated_cls():

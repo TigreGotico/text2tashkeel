@@ -228,32 +228,29 @@ def _render(nfd: str, bare: str, cls, i2a: dict, gate=None) -> str:
     return unicodedata.normalize("NFC", "".join(out))
 
 
-class _StitchedEnsembleBackend(_RawiVocab):
+class _StitchedEnsembleBackend(_RawiBackend):
     """rawi-v2 gate and rawi-v3 value head in one ONNX graph (see
-    tools/build_ensemble_v2v3_onnx.py); output `gated_cls` is one class id per
-    position. The gate inside the graph decodes without the constraints."""
-
-    constrained = True
+    tools/build_ensemble_v2v3_onnx.py). The constraints mask its ``gated_logits``
+    output before the argmax, as for the other rawi backends. A graph with no
+    ``gated_logits`` (rawi-fasih) gives only the ``gated_cls`` decision, and the
+    constraints project that decision instead."""
 
     def __init__(self, onnx_path: Path, vocab_path: Path, providers=None,
                  preserve_orthography: bool = True,
                  respect_existing: bool = True,
                  allow_restoration: bool = False) -> None:
-        super().__init__(onnx_path, vocab_path, providers)
-        self.preserve_orthography = preserve_orthography
-        self.respect_existing = respect_existing
-        self.allow_restoration = allow_restoration
+        super().__init__(onnx_path, vocab_path, providers, preserve_orthography,
+                         respect_existing, allow_restoration)
+        self.has_logits = "gated_logits" in {o.name for o in self.sess.get_outputs()}
 
-    def _logits(self, text: str):
-        """The ``gated_logits`` output: see :func:`_gated_logits`."""
-        if "gated_logits" not in {o.name for o in self.sess.get_outputs()}:
+    def _run(self, bare: str):
+        if not self.has_logits:
             raise NotImplementedError("has no gated_logits output in its ONNX file")
-        bare = _bare(_nfd(text))
-        if not bare:
-            return bare, None
-        return bare, self.sess.run(["gated_logits"], {"input": self._ids(bare)})[0][0]
+        return self.sess.run(["gated_logits"], {"input": self._ids(bare)})[0][0]
 
     def diacritize(self, text: str) -> str:
+        if self.has_logits:
+            return super().diacritize(text)
         nfd = _nfd(text)
         bare = _bare(nfd)
         if not bare:
