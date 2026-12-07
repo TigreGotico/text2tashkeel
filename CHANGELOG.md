@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.1.0a2](https://github.com/TigreGotico/text2tashkeel/tree/4.1.0a2) (2026-12-07)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/4.1.0a1...4.1.0a2)
+
+**Merged pull requests:**
+
+- refactor: one table describes each model [\#91](https://github.com/TigreGotico/text2tashkeel/pull/91) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [4.1.0a1](https://github.com/TigreGotico/text2tashkeel/tree/4.1.0a1) (2026-12-07)
 
 [Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/4.0.2a1...4.1.0a1)
