@@ -37,6 +37,9 @@ class Diacritizer:
     Args:
         model: a name from `available_models()`; default ``DEFAULT_MODEL``.
         providers: onnxruntime execution providers; default CPU.
+        threads: onnxruntime intra- and inter-op threads. ``1`` also runs the graph
+            sequentially, so the output is the same on every run. Default ``None``:
+            ``TT_ORT_THREADS`` when set, else the onnxruntime default.
         waqf: drop the case and mood endings, which gives the spoken pausal form
             (see :mod:`text2tashkeel.waqf`). Default off.
         preserve_orthography: the model may not change a letter that the input
@@ -57,6 +60,7 @@ class Diacritizer:
         self,
         model: str = DEFAULT_MODEL,
         providers=None,
+        threads: int | None = None,
         waqf: bool = False,
         preserve_orthography: bool | None = None,
         respect_existing: bool | None = None,
@@ -70,11 +74,12 @@ class Diacritizer:
         self.respect_existing = respect_existing
         self.allow_restoration = allow_restoration
         self._providers = providers
+        self._threads = threads
         self._backend = None
         if (preserve_orthography, respect_existing, allow_restoration) != (None, None, None):
             # Built now, so a model that ignores a constraint raises here.
             self._backend = _registry.build_backend(
-                model, providers,
+                model, providers, threads,
                 preserve_orthography=preserve_orthography,
                 respect_existing=respect_existing,
                 allow_restoration=allow_restoration,
@@ -84,7 +89,7 @@ class Diacritizer:
         """The backend, built on first use."""
         if self._backend is None:
             self._backend = _registry.build_backend(
-                self.model, self._providers,
+                self.model, self._providers, self._threads,
                 preserve_orthography=self.preserve_orthography,
                 respect_existing=self.respect_existing,
                 allow_restoration=self.allow_restoration,

@@ -140,16 +140,16 @@ def register_model(name: str, onnx_path, vocab_path=None, *, arch: str = "rawi",
 
 
 @lru_cache(maxsize=None)
-def _build(model: str, providers_key):
+def _build(model: str, providers_key, threads):
     if model not in _REGISTRY:
         raise ValueError(f"unknown model {model!r}; choose from {available_models()}")
-    return _load(model, list(providers_key) if providers_key else None)
+    return _load(model, _hub.Runtime(list(providers_key) if providers_key else None, threads))
 
 
-def _load(model: str, providers):
+def _load(model: str, runtime):
     """A new backend. A file that does not download raises ModelDownloadError, one that does not load ModelLoadError."""
     try:
-        return _REGISTRY[model](providers)
+        return _REGISTRY[model](runtime)
     except _hub._DownloadFailed as e:
         raise ModelDownloadError(model, e.source, e.cause) from e.cause
     except Text2TashkeelError:
@@ -174,18 +174,19 @@ def is_cached(model: str) -> bool:
 _DEFAULT_CONSTRAINTS = (True, True, False)
 
 
-def build_backend(model: str, providers=None, *,
+def build_backend(model: str, providers=None, threads: int | None = None, *,
                   preserve_orthography: bool | None = None,
                   respect_existing: bool | None = None,
                   allow_restoration: bool | None = None):
     """The cached backend for *model*, or a copy of it for non-default constraints.
 
-    A copy shares the onnxruntime session of the cached backend.
+    A copy shares the onnxruntime session of the cached backend. The cache key holds
+    *providers* and *threads*, so two thread counts never share a session.
 
     A constraint left at ``None`` takes its default. A constraint set on an
     unconstrained model raises :class:`ValueError`.
     """
-    shared = _build(model, tuple(providers) if providers else None)
+    shared = _build(model, tuple(providers) if providers else None, threads)
     requested = {
         "preserve_orthography": preserve_orthography,
         "respect_existing": respect_existing,

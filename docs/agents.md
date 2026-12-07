@@ -16,7 +16,7 @@ This page is for a person or an agent that changes the code of text2tashkeel.
 | :--- | :--- |
 | `text2tashkeel/__init__.py` | `Diacritizer`, `diacritize`, and the public names in `__all__`. |
 | `text2tashkeel/_registry.py` | `_MODELS`, one table that gives each of the 11 model names its `arch`, its files and its constraint flag. `_REGISTRY`, `is_cached`, `BUNDLED`, `EXTERNAL`, `UNCONSTRAINED` and the benchmark scripts read this table. Also `DEFAULT_MODEL`, `register_model` and its `arch` values, and the constraint flags. Each model file name occurs in one location only. |
-| `text2tashkeel/_hub.py` | The `_Backend` base class, `HubFile` (a file in the wheel or in a Hugging Face repository), and the onnxruntime session (`TT_ORT_THREADS`). |
+| `text2tashkeel/_hub.py` | The `_Backend` base class, `HubFile` (a file in the wheel or in a Hugging Face repository), and the onnxruntime session (`Runtime`: providers and `Diacritizer(threads=)`, else `TT_ORT_THREADS`). |
 | `text2tashkeel/_rawi.py` | The rawi backends: single head, two heads, and the stitched graph of `rawi-ensemble` and `rawi-fasih`. |
 | `text2tashkeel/_baselines.py` | The backends of `bilstm`, `libtashkeel`, `shakkala-int8`, `catt-int8` and `catt-ed-int8`. |
 | `text2tashkeel/errors.py` | `Text2TashkeelError`, `ModelDownloadError`, `ModelLoadError`. `_registry._load` turns each download or load failure into one of them. |

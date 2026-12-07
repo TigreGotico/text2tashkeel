@@ -32,7 +32,7 @@ sorted(UNCONSTRAINED)                 # ['barq', 'bilstm', 'catt-ed-int8', 'catt
 ## `Diacritizer`
 
 ```python
-Diacritizer(model="rawi-ensemble", providers=None, waqf=False,
+Diacritizer(model="rawi-ensemble", providers=None, threads=None, waqf=False,
             preserve_orthography=None, respect_existing=None, allow_restoration=None)
 ```
 
@@ -40,6 +40,7 @@ Diacritizer(model="rawi-ensemble", providers=None, waqf=False,
 | :--- | :--- | :--- |
 | `model` | `DEFAULT_MODEL` | A name from `available_models()`. An other name raises `ValueError`. |
 | `providers` | `None` (CPU) | onnxruntime execution providers, for example `["CUDAExecutionProvider", "CPUExecutionProvider"]`. |
+| `threads` | `None` | onnxruntime intra- and inter-op threads. `threads=1` also runs the graph in sequence, so it gives the same output on every run and on every machine thread count. `None` uses `TT_ORT_THREADS` when it is set, else the onnxruntime default. |
 | `waqf` | `False` | Drop the case and mood endings with `pausal`, which gives the spoken pausal form. |
 | `preserve_orthography` | `None` (on) | The model cannot change a letter that the input spells, for example `آ` to `أ`. |
 | `respect_existing` | `None` (on) | The model keeps each mark that the input has. |
@@ -47,7 +48,7 @@ Diacritizer(model="rawi-ensemble", providers=None, waqf=False,
 
 The three constraint flags apply to `rawi-ensemble`, `rawi-v2`, `rawi-v2-int8`, `rawi-v3-int8` and `rawi-fasih`. `None` gives the default. A constraint flag that is not `None` on a name in `UNCONSTRAINED` raises `ValueError` at once. With the default flags, the output with each Arabic mark removed is equal to the input with each Arabic mark removed.
 
-The onnxruntime session loads on the first call. A constraint flag that is not `None` loads it in the constructor. `Diacritizer` objects of one model and one `providers` value share one session, with or without constraint flags.
+The onnxruntime session loads on the first call. A constraint flag that is not `None` loads it in the constructor. `Diacritizer` objects of one model, one `providers` value and one `threads` value share one session, with or without constraint flags.
 
 ```python
 from text2tashkeel import Diacritizer
