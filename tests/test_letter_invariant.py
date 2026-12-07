@@ -88,9 +88,7 @@ def test_rawi_v3_keeps_a_hamza_where_its_gate_is_closed(text, kept):
     assert strip(out) == text and kept in out
 
 
-def test_rawi_v3_has_no_logits_or_decode():
+def test_rawi_v3_logits_carry_its_gate():
     d = Diacritizer("rawi-v3-int8")
-    with pytest.raises(NotImplementedError, match="rawi-v3-int8"):
-        d.logits("كتب")
-    with pytest.raises(NotImplementedError, match="rawi-v3-int8"):
-        d.decode("كتب", [1, 1, 1])
+    bare, logits, _ = d.logits("كتب الولد الدرس")
+    assert d.decode(bare, logits.argmax(-1)) == d.diacritize("كتب الولد الدرس")

@@ -63,15 +63,27 @@ Returns *text* with the predicted marks, NFC-normalized. With `waqf=True`, it ap
 
 Returns `(bare, logits, classes)`:
 
-- `bare`: the NFD base characters of *text*.
-- `logits`: a `[len(bare), n_classes]` array before any decision, or `None` when there is nothing to mark.
-- `classes`: the diacritic string of each class.
+- `bare`: the NFD form of *text* without its combining marks (Unicode category Mn). Each character of `bare` gets one row of `logits`.
+- `logits`: a float32 `[len(bare), 75]` array before the constraints, or `None` when `bare` is empty.
+- `classes`: the label of each class, in id order. `classes[0]` is `""`, no mark.
 
-Only `rawi-v2` and `rawi-v2-int8` support it. An other model raises `NotImplementedError`.
+`rawi-ensemble`, `rawi-v3-int8`, `rawi-v2` and `rawi-v2-int8` support it. An other model raises `NotImplementedError`. `rawi-fasih` raises `NotImplementedError` too: its ONNX file has no `gated_logits` output.
+
+For `rawi-ensemble` and `rawi-v3-int8`, the rows are the value-head logits with the gate in class 0. Where the gate puts no mark, class 0 is `v0 + relu(max - v0 + 1)`, so the argmax of the row is class 0. The other classes keep their scores; the rows are not normalized. [Inference pipeline](04-inference-pipeline.md#gate) gives the gate of each model.
+
+The masked argmax gives the class of each character:
+
+1. A character that is not a letter (category L*) gets class 0.
+2. When the source marks of the character have a mark that is not in `ORTHOGRAPHIC_MARKS`, and `pinned_class(classes, marks)` is not `-1`, the class is that pinned class.
+3. Else the argmax over `allowed_classes(classes, marks, allow_restoration)`. On a tie, the lowest id wins. An empty list gives class 0.
+
+The marks are the set of Mn code points on the same character after NFD (`source_marks`). The mask reads nothing else. A consumer removes the marks by category Mn with its own Unicode tables. The sidecar lists the Mn ranges of one Unicode version for information only. The Arabic marks that the model labels (U+064B to U+0655, U+0670) are Mn in each Unicode version. With the default flags, `.decode(bare, masked argmax)` is equal to `.diacritize(text)` for `rawi-v3-int8`, `rawi-v2` and `rawi-v2-int8`. For `rawi-ensemble`, `.diacritize` applies `project_class` to the `gated_cls` decision, and on about 3 % of sentences the two give different text.
+
+`text2tashkeel/models/rawi_ensemble.int8.contract.json` is in the wheel next to the stitched file. It holds the SHA-256 of the file, the Hugging Face repositories and revisions of the members and their PyTorch checkpoints, the tensor names, types and shapes, the character vocabulary with the unknown id, the code points that NFD removal deletes, the label and the written marks of each class, and the `allowed_classes` and `pinned_class` tables. `tests/data/logits_golden.json` gives the argmax of 200 inputs with no mask and with each mask mode. `tools/build_ensemble_v2v3_onnx.py --sidecar` writes the JSON; `tools/build_logits_golden.py` writes the golden file.
 
 ### `.decode(bare: str, classes_per_char) -> str`
 
-Puts one class id on each character of *bare*, as the model does, and returns the NFC text. The same models support it.
+Puts one class id on each letter of *bare* and returns the NFC text. It writes the Arabic marks of each class, as `.diacritize` does. The same models support it.
 
 ```python
 d = Diacritizer("rawi-v2-int8")

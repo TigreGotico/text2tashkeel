@@ -92,10 +92,13 @@ class Diacritizer:
         return self._backend
 
     def logits(self, text: str):
-        """``(bare, logits, classes)``: the NFD base characters, a
-        ``[len(bare), n_classes]`` array before any decision, and the diacritic
-        string of each class. ``logits`` is ``None`` when there is nothing to mark.
-        Only ``rawi-v2`` and ``rawi-v2-int8`` support it."""
+        """``(bare, logits, classes)``: the NFD text without its marks, a
+        ``[len(bare), n_classes]`` float32 array before the constraints, and the mark
+        string of each class; ``classes[0]`` is no mark. ``logits`` is ``None`` when
+        *bare* is empty. For a gated model (``rawi-ensemble``, ``rawi-v3-int8``),
+        class 0 is above the row maximum where the gate puts no mark.
+        docs/05-api-reference.md gives the contract. ``rawi-v2``, ``rawi-v2-int8``,
+        ``rawi-v3-int8`` and ``rawi-ensemble`` support it."""
         try:
             bare, logits = self._load()._logits(text)
         except NotImplementedError as e:

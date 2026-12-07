@@ -50,6 +50,16 @@ lowest class id. The result is a class from `allowed_classes`, so a written
 hamza or madda stays in the output. A mark set that no class spells, such as
 a hamza above and a hamza below on one letter, keeps the model's class.
 
+### The gate in the logits {#gate}
+
+Both gated models give `.logits()` rows in which the gate is in class 0.
+`rawi-ensemble` reads the `gated_logits` output of the stitched file: the
+rawi-v3 value logits, with class 0 set to `v0 + relu(max - v0 + 1)` where the
+argmax of rawi-v2 is class 0. `rawi-v3-int8` applies the same rule in Python
+where the sigmoid of the presence head is at most 0.5. The argmax of
+`gated_logits` is `gated_cls` on each character. The other classes keep the
+scores of the value head.
+
 `rawi-v3-int8` (`_RawiV3Backend`) has two outputs. The presence head decides
 which letters get a mark, and the value head decides which mark. The
 constraints mask the value logits before the argmax, as for `rawi-v2`
@@ -67,7 +77,7 @@ in Python. The signatures differ slightly:
 |-------|-------|--------|
 | rawi-v2 | `input` int64 `(batch, seq)` | `output` float32 `(batch, seq, C)` |
 | rawi-v3-int8 | `input` | `presence (batch, seq)`, `value (batch, seq, 75)` |
-| rawi-ensemble | `input` | `gated_cls` int64 `(batch, seq)` |
+| rawi-ensemble | `input` | `gated_cls` int64 `(batch, seq)`, `gated_logits` float32 `(batch, seq, 75)` |
 | bilstm | `input_ids` | `logits` float32 `(batch, seq, 15)` |
 
 Both axes are dynamic, so any length works without re-exporting. Keeping the

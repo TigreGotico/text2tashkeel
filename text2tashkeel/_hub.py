@@ -26,13 +26,13 @@ class HubFile(NamedTuple):
 
 
 class _Backend:
-    """A diacritizer backend. Only the single-head rawi backend exposes logits and decodes class ids."""
+    """A diacritizer backend. Only the rawi backends expose logits and decode class ids."""
 
     constrained = False
 
     def _logits(self, text: str):
         raise NotImplementedError(
-            "does not expose per-class logits; use a single-head rawi model (rawi-v2, rawi-v2-int8)")
+            "does not expose per-class logits; use a rawi model (rawi-ensemble, rawi-v2, rawi-v2-int8, rawi-v3-int8)")
 
     def decode(self, bare: str, pred) -> str:
         raise NotImplementedError("cannot decode class ids")

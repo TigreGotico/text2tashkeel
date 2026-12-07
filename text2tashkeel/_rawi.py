@@ -41,6 +41,11 @@ class _RawiVocab(_hub._Backend):
     def _ids(self, bare: str) -> np.ndarray:
         return np.array([[self.c2i.get(c, self.unk) for c in bare]], dtype=np.int64)
 
+    def decode(self, bare: str, pred) -> str:
+        """Recompose *bare* with one class per character, as ``diacritize`` writes it:
+        the Arabic marks of the class, on letters only."""
+        return _render(bare, bare, pred, self.i2a)
+
 
 class _RawiBackend(_RawiVocab):
     """Port of rawi's notebook decode. The input is NFD with every Mn mark removed,
@@ -114,14 +119,6 @@ class _RawiBackend(_RawiVocab):
             self._masks[key] = mask
         return self._masks[key]
 
-    def decode(self, bare: str, pred) -> str:
-        """Recompose *bare* with one predicted class per character."""
-        out = "".join(
-            ch + (self.i2d[int(p)] if unicodedata.category(ch).startswith("L") else "")
-            for ch, p in zip(bare, pred)
-        )
-        return unicodedata.normalize("NFC", out)
-
     def diacritize(self, text: str) -> str:
         nfd = _nfd(text)
         bare, pred = self._predict(nfd)
@@ -144,17 +141,24 @@ class _RawiV3Backend(_RawiBackend):
                          respect_existing, allow_restoration)
         self.threshold = threshold
 
-    # The single-head logits and decode ignore the presence gate, so they would give a wrong result here.
-    _logits = _hub._Backend._logits
-    decode = _hub._Backend.decode
+    def _logits(self, text: str):
+        """The value head with the presence gate folded into class 0 (see :func:`_gated_logits`)."""
+        bare = _bare(_nfd(text))
+        if not bare:
+            return bare, None
+        gate, val = self._heads(bare)
+        return bare, _gated_logits(val, gate)
+
+    def _heads(self, bare: str):
+        """(gate, value logits): True where the presence head puts a mark."""
+        pres, val = self.sess.run(["presence", "value"], {"input": self._ids(bare)})
+        return (1.0 / (1.0 + np.exp(-pres[0]))) > self.threshold, val[0]
 
     def _predict(self, nfd: str):
         bare = _bare(nfd)
         if not bare:
             return bare, None, None
-        pres, val = self.sess.run(["presence", "value"], {"input": self._ids(bare)})
-        gate = (1.0 / (1.0 + np.exp(-pres[0]))) > self.threshold
-        logits = val[0]
+        gate, logits = self._heads(bare)
         if not (self.preserve_orthography or self.respect_existing):
             return bare, gate, logits.argmax(-1)
         _, src_marks = source_marks(nfd, str)
@@ -172,6 +176,22 @@ class _RawiV3Backend(_RawiBackend):
         if not bare:
             return text
         return _render(nfd, bare, cls, self.i2a, gate)
+
+
+# How far class 0 rises above the row maximum where the gate puts no mark. The
+# stitched graph (tools/build_ensemble_v2v3_onnx.py) and the loom driver use the same value.
+GATE_MARGIN = np.float32(1.0)
+
+
+def _gated_logits(value, gate):
+    """*value* logits ``[T, C]`` with class 0 set to ``v0 + relu(max - v0 + margin)``
+    where *gate* is False, so the argmax there is class 0. The other classes keep
+    their scores."""
+    out = np.array(value, dtype=np.float32)
+    closed = ~np.asarray(gate)
+    boost = np.maximum(out.max(-1) - out[:, 0] + GATE_MARGIN, np.float32(0))
+    out[closed, 0] += boost[closed]
+    return out
 
 
 def _kept_marks(nfd: str) -> list[str]:
@@ -223,6 +243,15 @@ class _StitchedEnsembleBackend(_RawiVocab):
         self.preserve_orthography = preserve_orthography
         self.respect_existing = respect_existing
         self.allow_restoration = allow_restoration
+
+    def _logits(self, text: str):
+        """The ``gated_logits`` output: see :func:`_gated_logits`."""
+        if "gated_logits" not in {o.name for o in self.sess.get_outputs()}:
+            raise NotImplementedError("has no gated_logits output in its ONNX file")
+        bare = _bare(_nfd(text))
+        if not bare:
+            return bare, None
+        return bare, self.sess.run(["gated_logits"], {"input": self._ids(bare)})[0][0]
 
     def diacritize(self, text: str) -> str:
         nfd = _nfd(text)
