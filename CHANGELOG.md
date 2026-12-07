@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.0.0a1](https://github.com/TigreGotico/text2tashkeel/tree/6.0.0a1) (2026-12-07)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/5.2.0a1...6.0.0a1)
+
+**Breaking changes:**
+
+- fix!: the stitched model decodes with the masked argmax; alif never takes shadda [\#101](https://github.com/TigreGotico/text2tashkeel/pull/101) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [5.2.0a1](https://github.com/TigreGotico/text2tashkeel/tree/5.2.0a1) (2026-12-07)
 
 [Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/5.1.0a1...5.2.0a1)
