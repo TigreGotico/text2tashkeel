@@ -78,10 +78,11 @@ def verify(out_path: str, int8: bool = False) -> None:
     val = _RawiV3Backend(val_f, vocab)
 
     def reference(text: str) -> str:
-        bare, gate_cls = gate._predict(text)
+        nfd = unicodedata.normalize("NFD", text)
+        bare, gate_cls = gate._predict(nfd)
         if not bare:
             return text
-        return _render(text, bare, val._predict(text)[2], val.i2a, gate_cls != 0)
+        return _render(nfd, bare, val._predict(nfd)[2], val.i2a, gate_cls != 0)
     sess = ort.InferenceSession(out_path, providers=["CPUExecutionProvider"])
     nfc = lambda s: unicodedata.normalize("NFC", s)
 

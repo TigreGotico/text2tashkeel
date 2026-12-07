@@ -44,6 +44,6 @@ def test_allowed_class_wins_when_its_logit_is_minus_infinity():
     bare, marks = source_marks(text, _nfd)
     logits = np.full((len(bare), len(backend.classes)), -np.inf, dtype=np.float32)
     logits[:, 0] = 0.0
-    out = backend._constrained_argmax(text, logits)
+    out = backend._constrained_argmax(_nfd(text), logits)
     for cls, here in zip(out, marks):
         assert cls in allowed_classes(backend.classes, here, False)

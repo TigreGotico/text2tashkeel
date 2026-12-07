@@ -151,6 +151,7 @@ class _ShakkalaBackend(_hub._Backend):
         self.o2v = {int(k): v for k, v in out.items()}
         self.unk = self.i2v["<UNK>"]
         self.sess = _hub._session(onnx_path, providers)
+        self.input_name = self.sess.get_inputs()[0].name
 
     def diacritize(self, text: str) -> str:
         s = _strip(text)
@@ -158,8 +159,7 @@ class _ShakkalaBackend(_hub._Backend):
             return text
         n = min(len(s), self._MAXLEN)
         ids = [self.i2v.get(c, self.unk) for c in s[:n]] + [0] * (self._MAXLEN - n)
-        name = self.sess.get_inputs()[0].name
-        logits = self.sess.run(None, {name: np.array([ids], dtype=np.float32)})[0][0]
+        logits = self.sess.run(None, {self.input_name: np.array([ids], dtype=np.float32)})[0][0]
         har = [self.o2v[int(a)] for a in logits.argmax(-1) if self.o2v[int(a)] != "<PAD>"]
         har += [""] * (n - len(har))
         out = "".join(c + ("" if h in ("<UNK>", "ـ") else h) for c, h in zip(s[:n], har))
