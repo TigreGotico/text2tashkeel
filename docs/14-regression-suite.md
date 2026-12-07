@@ -34,7 +34,7 @@ note: benchmarks/suite.py holds the scorer; tests/test_suite_scorer.py holds han
 
 The file name ends with a digest of the model files, so two revisions of one model do not write the same file.
 
-The scorer removes each combining mark from the sentence, Quranic signs included, and gives the bare text to the model. The run sets `TT_ORT_THREADS=1`, so each ONNX model has one onnxruntime thread. `Diacritizer(threads=1)` gives the same session settings and also runs the graph in sequence. On Linux the main thread also stays on one CPU. With `--limit N` the file name has `__firstN` after the set name.
+The scorer removes each combining mark from the sentence, Quranic signs included, and gives the bare text to the model. The run sets `TT_ORT_THREADS=1`, so each ONNX model has one onnxruntime thread. On Linux the main thread also stays on one CPU. With `--limit N` the file name has `__firstN` after the set name.
 
 ## The listed sets
 

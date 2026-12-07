@@ -37,8 +37,8 @@ class Diacritizer:
     Args:
         model: a name from `available_models()`; default ``DEFAULT_MODEL``.
         providers: onnxruntime execution providers; default CPU.
-        threads: onnxruntime intra- and inter-op threads. ``1`` also runs the graph
-            sequentially, so the output is the same on every run. Default ``None``:
+        threads: onnxruntime intra- and inter-op threads, a positive int. With one
+            intra-op thread the output is the same on every run. Default ``None``:
             ``TT_ORT_THREADS`` when set, else the onnxruntime default.
         waqf: drop the case and mood endings, which gives the spoken pausal form
             (see :mod:`text2tashkeel.waqf`). Default off.
@@ -68,6 +68,8 @@ class Diacritizer:
     ) -> None:
         if model not in available_models():
             raise ValueError(f"unknown model {model!r}; choose from {available_models()}")
+        if threads is not None and (not isinstance(threads, int) or threads < 1):
+            raise ValueError(f"threads must be a positive int, not {threads!r}")
         self.model = model
         self.waqf = waqf
         self.preserve_orthography = preserve_orthography

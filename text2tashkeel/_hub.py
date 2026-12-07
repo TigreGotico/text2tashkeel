@@ -100,16 +100,13 @@ class Runtime(NamedTuple):
 
 def _session(onnx_path, runtime: Runtime | None):
     """An InferenceSession. *runtime.threads* sets the intra- and inter-op threads, else
-    TT_ORT_THREADS when set. One thread also runs the graph sequentially, so the output
-    does not depend on the kernel schedule."""
+    TT_ORT_THREADS when set."""
     providers, threads = runtime or Runtime()
     opts = ort.SessionOptions()
     threads = threads or os.environ.get("TT_ORT_THREADS")
     if threads:
         opts.intra_op_num_threads = int(threads)
         opts.inter_op_num_threads = int(threads)
-    if runtime and runtime.threads == 1:
-        opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
     return ort.InferenceSession(
         str(onnx_path), sess_options=opts, providers=providers or ["CPUExecutionProvider"]
     )

@@ -40,7 +40,7 @@ Diacritizer(model="rawi-ensemble", providers=None, threads=None, waqf=False,
 | :--- | :--- | :--- |
 | `model` | `DEFAULT_MODEL` | A name from `available_models()`. An other name raises `ValueError`. |
 | `providers` | `None` (CPU) | onnxruntime execution providers, for example `["CUDAExecutionProvider", "CPUExecutionProvider"]`. |
-| `threads` | `None` | onnxruntime intra- and inter-op threads. `threads=1` also runs the graph in sequence, so it gives the same output on every run and on every machine thread count. `None` uses `TT_ORT_THREADS` when it is set, else the onnxruntime default. |
+| `threads` | `None` | onnxruntime intra- and inter-op threads. A positive int; `0` or less raises `ValueError`. With one intra-op thread, `threads=1` gives the same output on every run and on every machine thread count. `None` uses `TT_ORT_THREADS` when it is set, else the onnxruntime default. |
 | `waqf` | `False` | Drop the case and mood endings with `pausal`, which gives the spoken pausal form. |
 | `preserve_orthography` | `None` (on) | The model cannot change a letter that the input spells, for example `آ` to `أ`. |
 | `respect_existing` | `None` (on) | The model keeps each mark that the input has. |
