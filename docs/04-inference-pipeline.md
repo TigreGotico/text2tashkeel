@@ -1,13 +1,21 @@
 # 4. Inference pipeline (string in, string out)
 
-This page traces the **exact** path a sentence takes through the library, names the
-tensor shapes, and explains two practical things: **batching** and **INT8**.
+<!-- agent-hint:
+covers: the path from a string to a vowelled string, the ONNX contract, batching, INT8
+source: text2tashkeel/_rawi.py, text2tashkeel/_hub.py
+generated: no
+verify: pytest -q tests/test_docs.py
+see: 05-api-reference.md, 03-architecture.md
+-->
+
+This page traces the exact path a sentence takes through the library, names
+the tensor shapes, and explains two practical points: batching and INT8.
 
 ## 4.1 The five steps in code
 
-`Diacritizer.diacritize(text)` normalizes the text, runs the model, and re-applies
-the predicted marks. For a single rawi model (`_RawiBackend` in
-`text2tashkeel/_models.py`):
+`Diacritizer.diacritize(text)` normalizes the text, runs the model, and
+re-applies the predicted marks. For a single rawi model (`_RawiBackend` in
+`text2tashkeel/_rawi.py`):
 
 ```python
 bare = "".join(c for c in nfd_drop_symbols(text)      # ① NFD, drop symbols + marks
@@ -27,84 +35,99 @@ return nfc(out)                                       # ⑤ recompose to NFC
 | ④ argmax + attach | top class per letter → its mark, attached to the base letter | — |
 | ⑤ recompose | NFC-normalize the result | `str` |
 
-`N` is the number of base characters; `C` is the class count (73/75 for rawi, 15 for
-bilstm). There is **one prediction per base character**, so the alignment can never
-drift. The flagship `rawi-ensemble` is the same shape with one extra wrinkle: its
-ONNX returns the already-gated class directly (output `gated_cls`), so step ③ is one
-`session.run` over the fused graph.
+`N` is the number of base characters, and `C` is the class count (75 for
+rawi, 15 for bilstm). There is one prediction per base character, so the
+alignment never drifts. The default `rawi-ensemble` follows the same shape: the
+constraints mask its `gated_logits` output before the argmax, and step 3 is one
+`session.run` over the fused graph. A bare ا or ٱ (`ALIFS`) takes no
+class with a shadda; an alif with a hamza can take one. On a letter with no hamza or madda and restoration off, each
+class with a hamza or a madda gives its logit to the class with the same vowel and
+neither, so the vowel of the model stays when the mask removes the hamza or madda.
+
+`rawi-fasih` returns only a class (output `gated_cls`), not scores, so the
+constraints apply after the decision. `orthography.project_class` keeps the vocalic marks of the class
+and puts in the orthographic marks of the source. When no class spells that
+combination, it takes the nearest class that the constraints allow: the class
+with the fewest marks added or removed, then the shortest class, then the
+lowest class id. The result is a class from `allowed_classes`, so a written
+hamza or madda stays in the output. A mark set that no class spells, such as
+a hamza above and a hamza below on one letter, keeps the model's class.
+
+### The gate in the logits {#gate}
+
+Both gated models give `.logits()` rows in which the gate is in class 0.
+`rawi-ensemble` reads the `gated_logits` output of the stitched file: the
+rawi-v3 value logits, with class 0 set to `v0 + relu(max - v0 + 1)` where the
+argmax of rawi-v2 is class 0. `rawi-v3-int8` applies the same rule in Python
+where the sigmoid of the presence head is at most 0.5. The argmax of
+`gated_logits` is `gated_cls` on each character. The other classes keep the
+scores of the value head.
+
+`rawi-v3-int8` (`_RawiV3Backend`) has two outputs. The presence head decides
+which letters get a mark, and the value head decides which mark. The
+constraints mask the value logits before the argmax, as for `rawi-v2`
+(see `text2tashkeel/orthography.py`). A letter that keeps a written mark under
+the constraints gets a mark, whatever the presence head gives: a letter with a
+written hamza or madda when `preserve_orthography` is on, and a letter with
+written vowel marks when `respect_existing` is on.
 
 ## 4.2 The ONNX contract
 
-Each model carries only the network; tokenization and mark-application stay in
-Python. The signatures differ slightly:
+Each model carries only the network. Tokenization and mark-application stay
+in Python. The signatures differ slightly:
 
 | Model | input | output |
 |-------|-------|--------|
-| rawi (V1/V2) | `input` int64 `(batch, seq)` | `output` float32 `(batch, seq, C)` |
-| rawi-v3 | `input` | `presence (batch, seq)`, `value (batch, seq, 75)` |
-| rawi-ensemble | `input` | `gated_cls` int64 `(batch, seq)` |
+| rawi-v2 | `input` int64 `(batch, seq)` | `output` float32 `(batch, seq, C)` |
+| rawi-v3-int8 | `input` | `presence (batch, seq)`, `value (batch, seq, 75)` |
+| rawi-ensemble | `input` | `gated_cls` int64 `(batch, seq)`, `gated_logits` float32 `(batch, seq, 75)` |
 | bilstm | `input_ids` | `logits` float32 `(batch, seq, 15)` |
 
-Both axes are **dynamic**, so any length works without re-exporting. Keeping the
-math in ONNX (portable to C++, Rust, browser, mobile) and the text bookkeeping in
-the host language is deliberate.
+Both axes are dynamic, so any length works without re-exporting. Keeping the
+math in ONNX, which is portable to C++, Rust, browsers, and mobile, and
+keeping the text bookkeeping in the host language, is a deliberate design
+choice.
 
-## 4.3 Batching — read this before you "speed it up" {#batching}
+## 4.3 Batching: read this before you try to speed it up {#batching}
 
 It is tempting to pad many sentences to a common length and run them as one
-`(batch, seq)` tensor. **Don't.** The encoders are **unmasked**: the bidirectional
-LSTM's reverse pass reads the padding before it reaches the real letters (and
-`bilstm` additionally attends over all positions with no padding mask), so `<PAD>`
-tokens leak into real positions' context and change the predictions.
+`(batch, seq)` tensor. Do not do this. The encoders are unmasked. The
+bidirectional LSTM's reverse pass reads the padding before it reaches the
+real letters, and `bilstm` also attends over all positions with no
+padding mask. So `<PAD>` tokens leak into real positions' context and
+change the predictions.
 
 The rule:
 
-- ✅ **Process one sentence per call.** `Diacritizer.diacritize` does exactly this.
-- ✅ To go faster, run several **single-sentence** calls in parallel threads
+- Process one sentence per call. `Diacritizer.diacritize` does exactly this.
+- To go faster, run several single-sentence calls in parallel threads
   (onnxruntime releases the GIL during `run`), or across processes.
-- ❌ Do **not** pad-and-stack variable-length sentences into one batch.
+- Do not pad and stack variable-length sentences into one batch.
 
-See [`examples/05_batch_safely.py`](../examples/05_batch_safely.py) for the safe
-pattern.
+See [`examples/05_batch_safely.py`](../examples/05_batch_safely.py) for the
+safe pattern.
 
-## 4.4 INT8 — and why the default is INT8 {#int8}
+## 4.4 INT8 {#int8}
 
-Every bundled model is INT8, and so is the default `rawi-ensemble`. INT8 stores
-weights as 8-bit integers instead of 32-bit floats (~4× smaller, a bit faster to
-load), produced by **dynamic quantization** ([`benchmarks/quantize.py`](../benchmarks/quantize.py)).
+The three models in the wheel are INT8: `rawi-ensemble`, `rawi-v2-int8` and `rawi-v3-int8`. INT8 keeps the weights as 8-bit integers, not 32-bit floats. The files are about 4 times smaller. Dynamic quantization makes them.
 
-**Whether INT8 costs accuracy depends on the architecture:**
-
-| Model | fp32 → INT8 DER | verdict |
-|-------|-----------------|---------|
-| rawi / rawi-v2 / rawi-v3 (no attention) | ~no change (e.g. 2.29% → ~2.30%) | **lossless** |
-| bilstm (BiLSTM + attention) | 4.95% → 12.89% | lossy — attention matmuls are quant-sensitive |
-
-So the flagship and the rawi singles ship and run as INT8 with no accuracy penalty —
-that is why the wheel can be small *and* accurate. Only `bilstm` pays for INT8; its
-fp32 form is the one to use if you want that model. Details in
-[§8.4](08-models-and-benchmarks.md#quantization-is-architecture-dependent); full
-per-model numbers in the [benchmark report](10-benchmark-report.md).
+The registry keeps `rawi-v2-int8` next to the fp32 `rawi-v2` because its strict DER is within 0.05 points of it. This is the only model with both forms in the registry. `rawi-ensemble`, `rawi-v3-int8`, `shakkala-int8`, `catt-int8` and `catt-ed-int8` have no fp32 form in the registry. The attention layers of `bilstm` lose accuracy under INT8, so the registry has only the fp32 `bilstm`.
 
 ```python
 from text2tashkeel import Diacritizer
-Diacritizer()                  # rawi-ensemble — INT8, 2.04% DER, the default
-Diacritizer("rawi-v2-int8")    # lean single INT8 model
+Diacritizer()                  # rawi-ensemble, INT8, the default
+Diacritizer("rawi-v2-int8")    # one INT8 network, the smallest file
 ```
 
-## 4.5 Metrics, defined {#metrics}
+## 4.5 Metrics {#metrics}
 
-The benchmarks report (lower is better):
+The scores use these metrics (lower is better):
 
-- **DER (Diacritic Error Rate)** — over all base characters, the fraction whose
-  predicted mark differs from the gold mark.
-- **DER\*** — the same, restricted to characters that carry a mark in the gold text
-  (stricter; see [§8.3](08-models-and-benchmarks.md#83-two-error-rates-because-der-is-ambiguous)).
-- **WER (Word Error Rate)** — fraction of whitespace-separated words with at least
-  one wrong mark.
+- Strict DER (Diacritic Error Rate): the Arabic letters whose marks differ from the gold marks, divided by all Arabic letters.
+- Sukun-free DER: the same, but a sukun and no mark are equal. See [§8.4](08-models-and-benchmarks.md#84-strict-and-sukun-free-der).
+- WER (Word Error Rate): the words with one or more wrong letters, divided by all words.
 
-All compare marks per base character after **NFC** normalization, with shadda
-reordered to lead in compounds, so two visually identical strings score as equal.
-See [`benchmarks/benchmark.py`](../benchmarks/benchmark.py).
+The order of shadda and vowel on a letter does not matter. [Score a model on a regression set](14-regression-suite.md#how-a-letter-is-scored) gives each rule.
 
-**Next:** [API reference →](05-api-reference.md)
+---
+[← Architecture](03-architecture.md) · [Home](index.md) · [Next →](05-api-reference.md)

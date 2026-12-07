@@ -2,7 +2,7 @@
 
 import unicodedata
 
-from text2tashkeel._models import _is_arabic_letter, _strip
+from text2tashkeel._baselines import _strip
 
 
 def test_strip_removes_all_harakat():
@@ -22,11 +22,3 @@ def test_strip_is_idempotent():
 def test_strip_leaves_bare_text_unchanged():
     bare = "محمد رسول الله"
     assert _strip(bare) == bare
-
-
-def test_is_arabic_letter():
-    assert _is_arabic_letter("ب")
-    assert _is_arabic_letter("ي")
-    assert not _is_arabic_letter(" ")
-    assert not _is_arabic_letter(".")
-    assert not _is_arabic_letter("A")

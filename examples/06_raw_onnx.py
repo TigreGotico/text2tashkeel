@@ -9,7 +9,7 @@ Run:  python examples/06_raw_onnx.py
 import numpy as np
 
 from text2tashkeel import Diacritizer
-from text2tashkeel._models import (
+from text2tashkeel._baselines import (
     _BILSTM_C2I as C2I,
     _BILSTM_ID2LABEL as ID2LABEL,
     _BILSTM_UNK as UNK,
@@ -17,7 +17,7 @@ from text2tashkeel._models import (
 )
 
 # Get the raw onnxruntime.InferenceSession from the backend.
-sess = Diacritizer("bilstm").backend.sess
+sess = Diacritizer("bilstm")._load().sess
 print("inputs :", [(i.name, i.type, i.shape) for i in sess.get_inputs()])
 print("outputs:", [(o.name, o.type, o.shape) for o in sess.get_outputs()])
 print()

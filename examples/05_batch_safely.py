@@ -11,7 +11,7 @@ Run:  python examples/05_batch_safely.py
 import numpy as np
 
 from text2tashkeel import Diacritizer
-from text2tashkeel._models import _BILSTM_C2I as C2I, _BILSTM_UNK as UNK, _strip
+from text2tashkeel._baselines import _BILSTM_C2I as C2I, _BILSTM_UNK as UNK, _strip
 
 d = Diacritizer("bilstm")
 
@@ -30,7 +30,7 @@ for s in corpus:
 
 # ── Why NOT to pad-and-batch: a demonstration. ─────────────────────────────
 print("\nWhy padding is unsafe (same inputs, with vs without padding to length 80):")
-sess = d.backend.sess
+sess = d._load().sess
 total = flipped = 0
 for s in ["هذا", "العلم نور", "من", "كتاب", "قال له"]:
     ids = [C2I.get(c, UNK) for c in _strip(s)]
