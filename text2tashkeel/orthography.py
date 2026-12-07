@@ -58,7 +58,7 @@ def _orthographic(marks: Sequence[str]) -> Set[str]:
 
 
 def source_marks(text: str, normalize) -> Tuple[str, List[Set[str]]]:
-    """Split *text* into base characters and the marks sitting on each.
+    """``(bases, marks)``: the base characters of *text* and, for each, the set of marks on it.
 
     *normalize* is the backend's own normalizer, so the decomposition here is the
     same one the model sees and the two index-align — which is the only reason a
@@ -81,7 +81,7 @@ def allowed_classes(
     marks_here: Set[str],
     allow_restoration: bool = False,
 ) -> List[int]:
-    """Which class ids may be chosen for a letter carrying *marks_here*.
+    """The ids in *classes* (the ``classes`` of ``Diacritizer.logits``) that a letter with *marks_here* may take.
 
     * The source spells an orthographic mark → only classes carrying **exactly**
       that set. The model may still choose any vowel it likes on top.
@@ -102,7 +102,7 @@ def allowed_classes(
 
 
 def pinned_class(classes: Sequence[str], marks_here: Set[str]) -> int:
-    """The class that spells *marks_here* exactly, or ``-1`` if none does.
+    """The id in *classes* that spells the mark set *marks_here* exactly, or ``-1`` if none does.
 
     Used where the source already carries vocalic marks: a human's tashkeel is
     the answer, not a prediction to be made, so the position is pinned to what is
@@ -126,7 +126,7 @@ def project_class(
     marks_here: Set[str],
     allow_restoration: bool = False,
 ) -> int:
-    """Move a predicted class into the subspace the writing allows.
+    """The id in *classes* nearest to *predicted* that keeps the vocalic marks and the written orthographic marks *marks_here*.
 
     For a backend that hands back a **decision** rather than a distribution — the
     stitched ensemble emits one class id per letter, with the gating already

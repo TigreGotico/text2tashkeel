@@ -19,13 +19,15 @@ from ._registry import (
     DEFAULT_MODEL, BUNDLED, EXTERNAL, UNCONSTRAINED, available_models, is_cached, register_model,
 )
 from .errors import ModelDownloadError, ModelLoadError, Text2TashkeelError
+from .orthography import ORTHOGRAPHIC_MARKS, allowed_classes, pinned_class, project_class, source_marks
 from .waqf import pausal
 from .version import __version__
 
 __all__ = [
     "Diacritizer", "diacritize", "available_models", "register_model", "is_cached",
     "Text2TashkeelError", "ModelDownloadError", "ModelLoadError",
-    "pausal", "DEFAULT_MODEL", "BUNDLED", "EXTERNAL", "UNCONSTRAINED", "__version__",
+    "pausal", "ORTHOGRAPHIC_MARKS", "source_marks", "allowed_classes", "pinned_class", "project_class",
+    "DEFAULT_MODEL", "BUNDLED", "EXTERNAL", "UNCONSTRAINED", "__version__",
 ]
 
 
