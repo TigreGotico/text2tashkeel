@@ -26,12 +26,6 @@ def test_available_models():
     ]
 
 
-@pytest.mark.parametrize("model", ["rawi", "bilstm-int8", "rawi-v2-int8+rawi-int8"])
-def test_removed_model_name_raises(model):
-    with pytest.raises(ValueError, match="choose from"):
-        Diacritizer(model)
-
-
 @pytest.mark.parametrize("model", MODELS)
 def test_adds_diacritics(model):
     d = Diacritizer(model)

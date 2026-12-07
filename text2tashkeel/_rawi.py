@@ -17,6 +17,10 @@ from text2tashkeel.orthography import (
 )
 
 
+def _nfd(text: str) -> str:
+    return unicodedata.normalize("NFD", text)
+
+
 def _bare(text: str) -> str:
     """The NFD base characters of *text*: the model input."""
     return "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn")
@@ -59,10 +63,6 @@ class _RawiBackend(_RawiVocab):
         self.allow_restoration = allow_restoration
         self._masks = {}
 
-    @staticmethod
-    def _normalize(text: str) -> str:
-        return unicodedata.normalize("NFD", text)
-
     def _logits(self, text: str):
         """(bare_chars, logits[T, C]) on the NFD base sequence, before any decision."""
         bare = _bare(text)
@@ -81,7 +81,7 @@ class _RawiBackend(_RawiVocab):
         return bare, self._constrained_argmax(text, logits)
 
     def _constrained_argmax(self, text: str, logits):
-        bare, src_marks = source_marks(text, self._normalize)
+        bare, src_marks = source_marks(text, _nfd)
         classes = self.classes
         mask = np.ones(logits.shape, dtype=bool)
         fixed = {}
@@ -156,7 +156,7 @@ class _RawiV3Backend(_RawiBackend):
         logits = val[0]
         if not (self.preserve_orthography or self.respect_existing):
             return bare, gate, logits.argmax(-1)
-        _, src_marks = source_marks(text, self._normalize)
+        _, src_marks = source_marks(text, _nfd)
         classes = self.classes
         for i, marks in enumerate(src_marks):
             if ((self.preserve_orthography and marks & _ORTHO_MARKS)
@@ -230,7 +230,7 @@ class _StitchedEnsembleBackend(_RawiVocab):
         # The graph gives a decision, not logits, so the constraints project the
         # decided class instead of masking.
         if self.preserve_orthography or self.respect_existing:
-            _, src_marks = source_marks(text, _RawiBackend._normalize)
+            _, src_marks = source_marks(text, _nfd)
             classes = self.classes
             for i, ch in enumerate(bare):
                 if not unicodedata.category(ch).startswith("L"):

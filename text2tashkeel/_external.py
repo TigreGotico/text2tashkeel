@@ -16,6 +16,7 @@ import sys
 import tempfile
 import urllib.request
 from pathlib import Path
+from typing import NamedTuple
 
 from text2tashkeel import _hub
 
@@ -24,23 +25,38 @@ _RAW = "https://raw.githubusercontent.com/{repo}/{commit}/{path}"
 _FASIH = ("riadassoum/Fasih", "2018299b0e5128d6b1ac63933758acfa6ebf76f8")
 _BARQ = ("PlanetBlindTech/barq", "7f13736b9f330e7c89ab58790378626e35d72d19")
 
-# local name -> ((repo, commit), path in the repo, sha256)
-_FILES = {
-    "rawi_fasih.onnx": (_FASIH, "third_party/rawi/rawi_fasih.onnx",
-                        "8355b795ac252d1c26047036d256c228f1973eed7f5d1a50b9518eb94f6dbb61"),
-    "barq.tash": (_BARQ, "models/barq.tash",
-                  "ae609552ef3dc6791d32bce9c1c2a54d6aca7c2a020456f97d30b7cd8af414c3"),
-    "libbarq.so": (_BARQ, "linux/libbarq.so",
-                   "fbc08798a14ca1e05830265b2fcb492800620c324c13f12ad2caefef87bd8993"),
-    "barq.dll": (_BARQ, "windows/barq.dll",
-                 "a1c103de78a46237d412e39df70c936261477af46a420d8b93af3031b8b5bfe5"),
+RAWI_FASIH = "rawi_fasih.onnx"
+_BARQ_MODEL = "barq.tash"
+
+# (sys.platform, machine) -> (local name, directory in the repo, sha256) of the
+# prebuilt library that upstream publishes
+_BARQ_LIBS = {
+    ("linux", "x86_64"): ("libbarq.so", "linux",
+                          "fbc08798a14ca1e05830265b2fcb492800620c324c13f12ad2caefef87bd8993"),
+    ("win32", "AMD64"): ("barq.dll", "windows",
+                         "a1c103de78a46237d412e39df70c936261477af46a420d8b93af3031b8b5bfe5"),
 }
 
-# (sys.platform, machine) -> the prebuilt library that upstream publishes
-_BARQ_LIBS = {
-    ("linux", "x86_64"): "libbarq.so",
-    ("win32", "AMD64"): "barq.dll",
+# local name -> ((repo, commit), path in the repo, sha256)
+_FILES = {
+    RAWI_FASIH: (_FASIH, f"third_party/rawi/{RAWI_FASIH}",
+                 "8355b795ac252d1c26047036d256c228f1973eed7f5d1a50b9518eb94f6dbb61"),
+    _BARQ_MODEL: (_BARQ, f"models/{_BARQ_MODEL}",
+                  "ae609552ef3dc6791d32bce9c1c2a54d6aca7c2a020456f97d30b7cd8af414c3"),
+    **{name: (_BARQ, f"{folder}/{name}", sha256) for name, folder, sha256 in _BARQ_LIBS.values()},
 }
+
+
+class ExternalFile(NamedTuple):
+    """A file of the cache, by its local name."""
+
+    name: str
+
+    def path(self) -> str:
+        return fetch(self.name)
+
+    def cached(self) -> bool:
+        return is_cached(self.name)
 
 
 def cache_dir() -> Path:
@@ -94,17 +110,17 @@ class BarqBackend(_hub._Backend):
     leaves the letters as written.
     """
 
-
     @staticmethod
-    def files() -> list[str]:
-        """The cache names this backend fetches; a path set by environment variable needs no fetch.
+    def files() -> list[ExternalFile | None]:
+        """The cache files this backend fetches; a path set by environment variable needs no fetch.
         ``None`` stands for the library of a platform that upstream does not build for."""
-        names = []
+        files = []
         if not os.environ.get("TEXT2TASHKEEL_BARQ_LIB"):
-            names.append(_BARQ_LIBS.get((sys.platform, platform.machine())))
+            lib = _BARQ_LIBS.get((sys.platform, platform.machine()))
+            files.append(ExternalFile(lib[0]) if lib else None)
         if not os.environ.get("TEXT2TASHKEEL_BARQ_MODEL"):
-            names.append("barq.tash")
-        return names
+            files.append(ExternalFile(_BARQ_MODEL))
+        return files
 
     def __init__(self) -> None:
         lib_path = os.environ.get("TEXT2TASHKEEL_BARQ_LIB")
@@ -115,8 +131,8 @@ class BarqBackend(_hub._Backend):
                     f"BARQ publishes no prebuilt library for {key}. Build it from "
                     f"https://github.com/{_BARQ[0]} and set TEXT2TASHKEEL_BARQ_LIB."
                 )
-            lib_path = fetch(_BARQ_LIBS[key])
-        model_path = os.environ.get("TEXT2TASHKEEL_BARQ_MODEL") or fetch("barq.tash")
+            lib_path = fetch(_BARQ_LIBS[key][0])
+        model_path = os.environ.get("TEXT2TASHKEEL_BARQ_MODEL") or fetch(_BARQ_MODEL)
         try:
             lib = ctypes.CDLL(lib_path)
         except OSError as e:
