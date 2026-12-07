@@ -91,7 +91,7 @@ class _RawiBackend(_RawiVocab):
         classes = self.classes
         mask = np.ones(logits.shape, dtype=bool)
         fixed = {}
-        bare_alifs = []
+        folded = []
         for i, (ch, marks) in enumerate(zip(bare, src_marks)):
             if not unicodedata.category(ch).startswith("L"):
                 fixed[i] = 0
@@ -103,12 +103,12 @@ class _RawiBackend(_RawiVocab):
                     continue
             if self.preserve_orthography:
                 mask[i] = self._allowed(classes, marks, ch)
-                if ch == "ا" and not self.allow_restoration and not marks & _ORTHO_MARKS:
-                    bare_alifs.append(i)
-        if bare_alifs:
+                if not self.allow_restoration and not marks & _ORTHO_MARKS:
+                    folded.append(i)
+        if folded:
             logits = logits.copy()
             for h, p in self._folds:
-                logits[bare_alifs, p] = np.maximum(logits[bare_alifs, p], logits[bare_alifs, h])
+                logits[folded, p] = np.maximum(logits[folded, p], logits[folded, h])
         # argmax takes the first maximum, so a tie goes to the lowest allowed id.
         masked = np.where(mask, logits, -np.inf)
         out = masked.argmax(-1)

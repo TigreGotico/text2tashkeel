@@ -116,17 +116,17 @@ def allowed_classes(
 
 
 def hamza_folds(classes: Sequence[str]) -> List[Tuple[int, int]]:
-    """``(hamza class, plain class)`` pairs: the class with a hamza above or below,
-    and the class with the same other marks and no hamza.
+    """``(class, plain class)`` pairs: a class with an orthographic mark (hamza or
+    madda), and the class with the same other marks and none.
 
-    On a bare alif with restoration off the mask removes the hamza classes, and the
-    plain class takes ``max(own logit, hamza class logit)``: the model's vowel stays.
+    On a letter with no orthographic mark and restoration off, the mask removes the
+    first class, and the plain class takes ``max(own logit, class logit)``: the
+    model's vowel stays.
     """
-    hamzas = {"ٔ", "ٕ"}
     folds = []
     for i, c in enumerate(classes):
-        if hamzas & set(c):
-            plain = pinned_class(classes, set(c) - hamzas)
+        if ORTHOGRAPHIC_MARKS & set(c):
+            plain = pinned_class(classes, set(c) - ORTHOGRAPHIC_MARKS)
             if plain >= 0:
                 folds.append((i, plain))
     return folds

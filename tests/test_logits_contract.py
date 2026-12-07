@@ -34,7 +34,7 @@ def masked_argmax(text, logits, classes, preserve=True, respect=True, restore=Fa
             out.append(pin)
         elif preserve:
             allowed = allowed_classes(classes, here, restore, ch)
-            if ch == "ا" and not restore and not here & ORTHOGRAPHIC_MARKS:
+            if not restore and not here & ORTHOGRAPHIC_MARKS:
                 row = row.copy()
                 for h, q in folds:
                     row[q] = max(row[q], row[h])
@@ -104,8 +104,11 @@ def test_the_alif_of_anna_takes_no_shadda(model):
     ("وكان الا قليلا", 1, "اِلَّا"),
     ("فان الله غفور", 0, "فَاِنَّ"),
     ("رواه البخارى في صحيحه", 1, "البُخَارِىُّ"),
+    ("خلق الله ادم الى", 2, "ادَمَ"),
+    ("سبعمية دينار", 0, "سَبْعِمِيَةِ"),
+    ("لكل امري ما نوى", 1, "امْرِيٍ"),
 ])
-def test_a_bare_alif_keeps_the_vowel_of_its_hamza_class(text, index, word):
+def test_a_letter_keeps_the_vowel_of_its_hamza_or_madda_class(text, index, word):
     assert Diacritizer("rawi-ensemble").diacritize(text).split()[index] == word
 
 

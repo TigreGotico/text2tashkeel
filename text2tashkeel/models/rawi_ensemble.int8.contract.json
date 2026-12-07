@@ -1053,7 +1053,7 @@
    "a character that is not a letter gets class 0",
    "respect_existing: when the mark set has a mark that is not in orthographic_marks and pinned has the full mark set, the class is that pinned class",
    "preserve_orthography: else the argmax over the classes in allowed[restoration][orthographic subset of the mark set], without the classes that hold shadda (U+0651) when the character is in no_shadda_letters; the first maximum wins (lowest id)",
-   "on U+0627 with no orthographic mark and restoration false, before that argmax: each class with hamza above or below gives its logit to the class with the same other marks, which takes max(own logit, hamza class logit)",
+   "on a letter with no orthographic mark and restoration false, before that argmax: each class with an orthographic mark gives its logit to the class with the same other marks and none, which takes max(own logit, that class logit)",
    "else the argmax over all classes",
    "with preserve_orthography and respect_existing both off: the argmax over all classes on each character, letter or not",
    "an empty allowed list gives class 0"

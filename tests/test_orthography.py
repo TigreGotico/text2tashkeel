@@ -100,7 +100,7 @@ def test_an_alif_takes_no_shadda():
 
 def test_each_hamza_class_folds_into_the_class_with_its_vowel():
     classes = ["", "َ", "ِ", "ٔ", "ٔ" + "َ", "ِ" + "ٕ", MADDA]
-    assert hamza_folds(classes) == [(3, 0), (4, 1), (5, 2)]
+    assert hamza_folds(classes) == [(3, 0), (4, 1), (5, 2), (6, 0)]
 
 
 def test_projection_keeps_the_vowel_and_fixes_the_letter():

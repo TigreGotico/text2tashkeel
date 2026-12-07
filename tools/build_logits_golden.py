@@ -100,7 +100,7 @@ def masked_argmax(text: str, logits, classes, preserve: bool, respect: bool, res
             out.append(pin)
         elif preserve:
             allowed = allowed_classes(classes, here, restore, ch)
-            if ch == "ا" and not restore and not here & ORTHOGRAPHIC_MARKS:
+            if not restore and not here & ORTHOGRAPHIC_MARKS:
                 row = row.copy()
                 for h, q in folds:
                     row[q] = max(row[q], row[h])
