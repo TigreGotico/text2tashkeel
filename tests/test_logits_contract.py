@@ -147,5 +147,28 @@ def test_the_sidecar_states_the_file_in_the_wheel():
             assert row["classes"] == allowed_classes(classes, marks, restore == "true")
     for row in side["constraints"]["pinned"]:
         assert row["class"] == pinned_class(classes, {chr(c) for c in row["marks"]})
-    for first, last in side["input"]["removed_after_nfd"]["code_point_ranges"]:
-        assert unicodedata.category(chr(first)) == unicodedata.category(chr(last)) == "Mn"
+
+
+def test_the_sidecar_strips_category_mn():
+    removed = json.loads((MODELS / "rawi_ensemble.int8.contract.json").read_text("utf-8"))["input"]["removed_after_nfd"]
+    assert removed["category"] == "Mn" and "general category Mn" in removed["rule"]
+    backend = Diacritizer("rawi-ensemble")._load()
+    text = "café كِتَابٌ إِلى آمن"
+    bare, _, _ = Diacritizer("rawi-ensemble").logits(text)
+    assert bare == "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn")
+    ranges = removed["code_point_ranges"]
+    model_marks = {ord(c) for label in backend.classes for c in label if "\u0610" <= c <= "\u06ff"}
+    assert set(range(0x64B, 0x653)) | {0x670, 0x653, 0x654, 0x655} <= model_marks
+    for cp in model_marks:
+        assert any(first <= cp <= last for first, last in ranges)
+        assert unicodedata.category(chr(cp)) == "Mn"
+
+
+@pytest.mark.skipif(
+    json.loads((MODELS / "rawi_ensemble.int8.contract.json").read_text("utf-8"))["input"]["removed_after_nfd"]
+    ["unicode_version"] != unicodedata.unidata_version,
+    reason="the ranges are a snapshot of another Unicode version")
+def test_the_sidecar_ranges_are_category_mn():
+    removed = json.loads((MODELS / "rawi_ensemble.int8.contract.json").read_text("utf-8"))["input"]["removed_after_nfd"]
+    listed = {cp for first, last in removed["code_point_ranges"] for cp in range(first, last + 1)}
+    assert listed == {cp for cp in range(0x110000) if unicodedata.category(chr(cp)) == "Mn"}

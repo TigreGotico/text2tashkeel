@@ -58,7 +58,10 @@ def _paths(int8: bool) -> tuple[str, str]:
 
 
 def build(out_path: str, int8: bool = False) -> None:
-    import onnx
+    try:
+        import onnx
+    except ModuleNotFoundError:
+        sys.exit("tools/build_ensemble_v2v3_onnx.py needs the onnx package: uv pip install onnx")
     from onnx import TensorProto, compose, helper, numpy_helper
 
     gate_f, val_f = _paths(int8)
@@ -201,8 +204,14 @@ def contract(onnx_path: str) -> dict:
         },
         "input": {
             "normalization": "NFD",
-            "removed_after_nfd": {"rule": "general category Mn", "unicode_version": unicodedata.unidata_version,
-                                  "code_point_ranges": _code_point_ranges("Mn")},
+            "removed_after_nfd": {
+                "rule": "remove every code point of general category Mn after NFD, with the "
+                        "Unicode tables of the reader",
+                "category": "Mn",
+                "unicode_version": unicodedata.unidata_version,
+                "code_point_ranges": _code_point_ranges("Mn"),
+                "code_point_ranges_note": "informative: the Mn code points of unicode_version only",
+            },
             "row_per_character": "one row for each code point that is left",
             "unknown_id": c2i["<UNK>"],
             "outside_vocabulary": "the character gets unknown_id; its row is in the output, "
