@@ -148,7 +148,7 @@ def test_a_corrupt_vocab_raises_model_load_error(wheel):
     (wheel / "rawi_v2.vocab.json").write_text("{")
     shutil.copy(SOURCE_MODELS / "rawi_v2.int8.onnx", wheel)
     with pytest.raises(ModelLoadError) as e:
-        text2tashkeel.Diacritizer("rawi-v2-int8").backend
+        text2tashkeel.Diacritizer("rawi-v2-int8")._load()
     assert isinstance(e.value.__cause__, json.JSONDecodeError)
 
 

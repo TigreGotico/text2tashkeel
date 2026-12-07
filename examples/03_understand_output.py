@@ -44,7 +44,7 @@ for ch, i in zip(bare, ids):
     print(f"     {shown:>5} -> {i}")
 
 # Stage 3: run the model, read the predicted class per letter.
-logits = d.backend.sess.run(["logits"], {"input_ids": np.array([ids], np.int64)})[0][0]
+logits = d._load().sess.run(["logits"], {"input_ids": np.array([ids], np.int64)})[0][0]
 pred = logits.argmax(-1)
 print("\n3. predicted diacritic class per letter:")
 for ch, cls in zip(bare, pred):

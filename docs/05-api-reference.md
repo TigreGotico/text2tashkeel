@@ -80,10 +80,6 @@ logits.shape                              # (3, 75)
 d.decode(bare, logits.argmax(-1))         # 'كَتَبَ'
 ```
 
-### `.backend`
-
-The private backend object of the model. It is not a stable interface.
-
 ## `diacritize(text, model="rawi-ensemble", waqf=False) -> str`
 
 The same as `Diacritizer(model).diacritize(text)`, with one shared `Diacritizer` for each model name. Use it in short scripts. A service that needs `providers` or a constraint flag makes its own `Diacritizer`.
@@ -135,7 +131,7 @@ Gives `True` when each file of the model is on disk: in the wheel, in the Huggin
 | `ModelDownloadError` | A file is not on disk and its download failed: no network, no `hf` extra, or a wrong sha256. A file that ships in the wheel and is missing from the install raises it with no request: reinstall the package. |
 | `ModelLoadError` | The files are on disk, but they did not load, for example a corrupt ONNX file. |
 
-The message names the model. `__cause__` holds the network or file error. The model loads at the first `.diacritize`, `.logits` or `.backend` call, so the exception comes from that call.
+The message names the model. `__cause__` holds the network or file error. The model loads at the first `.diacritize` or `.logits` call, so the exception comes from that call.
 
 A model with its files on disk loads offline and makes no network request. A model with no files on disk and no network raises `ModelDownloadError` after one request of `HF_HUB_ETAG_TIMEOUT` seconds (default 10).
 

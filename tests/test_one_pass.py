@@ -51,9 +51,9 @@ def test_two_constrained_diacritizers_load_the_model_once(monkeypatch, fresh_mod
     c = Diacritizer(model, respect_existing=False)
     d = Diacritizer(model)
     assert len(loads) == 1
-    assert a.backend.sess is b.backend.sess is c.backend.sess is d.backend.sess
-    assert a.backend.allow_restoration and b.backend.allow_restoration
-    assert not c.backend.respect_existing and not d.backend.allow_restoration
+    assert a._load().sess is b._load().sess is c._load().sess is d._load().sess
+    assert a._load().allow_restoration and b._load().allow_restoration
+    assert not c._load().respect_existing and not d._load().allow_restoration
 
 
 def test_a_constrained_copy_does_not_change_the_shared_backend(fresh_models):

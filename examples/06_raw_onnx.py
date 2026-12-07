@@ -17,7 +17,7 @@ from text2tashkeel._baselines import (
 )
 
 # Get the raw onnxruntime.InferenceSession from the backend.
-sess = Diacritizer("bilstm").backend.sess
+sess = Diacritizer("bilstm")._load().sess
 print("inputs :", [(i.name, i.type, i.shape) for i in sess.get_inputs()])
 print("outputs:", [(o.name, o.type, o.shape) for o in sess.get_outputs()])
 print()

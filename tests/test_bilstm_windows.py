@@ -24,7 +24,7 @@ LONG = " ".join(strip(line) for line in CLARTTS.read_text("utf-8").splitlines()[
 
 @pytest.fixture(scope="module", params=["bilstm"])
 def backend(request):
-    return Diacritizer(request.param).backend
+    return Diacritizer(request.param)._load()
 
 
 def test_core_ignores_text_beyond_its_context(backend):

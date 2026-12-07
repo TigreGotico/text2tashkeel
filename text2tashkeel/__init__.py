@@ -12,11 +12,11 @@ docs/ has the models, their scores and the credits.
 
 from __future__ import annotations
 
-from functools import lru_cache
+import functools as _functools
 
+from . import _registry
 from ._registry import (
-    DEFAULT_MODEL, BUNDLED, EXTERNAL, UNCONSTRAINED, available_models, build_backend, is_cached,
-    register_model,
+    DEFAULT_MODEL, BUNDLED, EXTERNAL, UNCONSTRAINED, available_models, is_cached, register_model,
 )
 from .errors import ModelDownloadError, ModelLoadError, Text2TashkeelError
 from .waqf import pausal
@@ -71,17 +71,17 @@ class Diacritizer:
         self._backend = None
         if (preserve_orthography, respect_existing, allow_restoration) != (None, None, None):
             # Built now, so a model that ignores a constraint raises here.
-            self._backend = build_backend(
+            self._backend = _registry.build_backend(
                 model, providers,
                 preserve_orthography=preserve_orthography,
                 respect_existing=respect_existing,
                 allow_restoration=allow_restoration,
             )
 
-    @property
-    def backend(self):
+    def _load(self):
+        """The backend, built on first use."""
         if self._backend is None:
-            self._backend = build_backend(
+            self._backend = _registry.build_backend(
                 self.model, self._providers,
                 preserve_orthography=self.preserve_orthography,
                 respect_existing=self.respect_existing,
@@ -95,27 +95,27 @@ class Diacritizer:
         string of each class. ``logits`` is ``None`` when there is nothing to mark.
         Only ``rawi-v2`` and ``rawi-v2-int8`` support it."""
         try:
-            bare, logits = self.backend._logits(text)
+            bare, logits = self._load()._logits(text)
         except NotImplementedError as e:
             raise NotImplementedError(f"model {self.model!r} {e}") from None
-        return bare, logits, list(self.backend.classes)
+        return bare, logits, list(self._load().classes)
 
     def decode(self, bare: str, classes_per_char) -> str:
         """Recompose *bare* with one class id per character, as the model does."""
         try:
-            return self.backend.decode(bare, classes_per_char)
+            return self._load().decode(bare, classes_per_char)
         except NotImplementedError as e:
             raise NotImplementedError(f"model {self.model!r} {e}") from None
 
     def diacritize(self, text: str) -> str:
         """*text* with the predicted marks."""
-        out = self.backend.diacritize(text)
+        out = self._load().diacritize(text)
         return pausal(out) if self.waqf else out
 
     __call__ = diacritize
 
 
-@lru_cache(maxsize=None)
+@_functools.cache
 def _default(model: str) -> Diacritizer:
     return Diacritizer(model)
 
