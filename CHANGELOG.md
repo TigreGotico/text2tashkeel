@@ -1,8 +1,20 @@
 # Changelog
 
+## [4.0.2a1](https://github.com/TigreGotico/text2tashkeel/tree/4.0.2a1) (2026-12-07)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/4.0.1a1...4.0.2a1)
+
+**Merged pull requests:**
+
+- fix: coherent constraint flags; tanwin fath after hamza in pause [\#84](https://github.com/TigreGotico/text2tashkeel/pull/84) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [4.0.1a1](https://github.com/TigreGotico/text2tashkeel/tree/4.0.1a1) (2026-12-06)
 
-[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/3.0.1a1...4.0.1a1)
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/4.0.0a1...4.0.1a1)
+
+## [4.0.0a1](https://github.com/TigreGotico/text2tashkeel/tree/4.0.0a1) (2026-12-06)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/3.0.1a1...4.0.0a1)
 
 **Breaking changes:**
 
