@@ -90,3 +90,26 @@ def test_tsv_has_one_line_for_each_cell():
 def test_model_files_come_from_the_registry():
     files = suite.model_files("rawi-v2-int8")
     assert [f["file"] for f in files] == ["rawi_v2.int8.onnx", "rawi_v2.vocab.json"]
+
+
+def test_model_files_cover_each_registry_name(monkeypatch, tmp_path):
+    from text2tashkeel import _external, _hub
+    from text2tashkeel._registry import _REGISTRY
+
+    def stub(name):
+        path = tmp_path / name
+        path.write_bytes(b"x")
+        return str(path)
+
+    monkeypatch.setattr(_hub, "_model_path", stub)
+    monkeypatch.setattr(_external, "fetch", stub)
+    for name in _REGISTRY:
+        assert suite.model_files(name), name
+
+
+def test_two_files_for_one_cell_raise(tmp_path):
+    src = sorted(FIXTURE.glob("*__*.json"))[0]
+    shutil.copy(src, tmp_path / src.name)
+    shutil.copy(src, tmp_path / ("x" + src.name))
+    with pytest.raises(ValueError, match="two result files"):
+        suite.read_results(tmp_path)

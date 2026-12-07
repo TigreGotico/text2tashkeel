@@ -236,8 +236,12 @@ def model_files(name: str) -> list[dict]:
     """The files of *name* in the registry, downloaded when the cache has no copy."""
     from text2tashkeel import _external, _hub, _registry
 
-    hub_files, external_files = _registry._FILES[name]
-    paths = [_hub._model_path(f) for f in hub_files] + [_external.fetch(f) for f in external_files]
+    if name == "barq":  # its files depend on the platform and on two environment paths
+        paths = [os.environ[v] for v in ("TEXT2TASHKEEL_BARQ_LIB", "TEXT2TASHKEEL_BARQ_MODEL") if os.environ.get(v)]
+        paths += [_external.fetch(f) for f in _external.BarqBackend.files() if f]
+    else:
+        hub_files, external_files = _registry._FILES[name]
+        paths = [_hub._model_path(f) for f in hub_files] + [_external.fetch(f) for f in external_files]
     return [{"file": Path(f).name, "bytes": os.path.getsize(f), "sha256": _sha256(f)} for f in paths]
 
 
@@ -324,7 +328,11 @@ def read_results(directory: str | Path) -> dict:
     out = {}
     for path in sorted(Path(directory).glob("*__*.json")):
         record = json.loads(path.read_text("utf-8"))
-        out[record["set"]["name"], record["model"]["name"]] = record
+        key = record["set"]["name"], record["model"]["name"]
+        if key in out:
+            raise ValueError(f"two result files for set {key[0]!r} and model {key[1]!r} in {directory}; "
+                             f"move one of them: {path.name}")
+        out[key] = record
     return out
 
 
