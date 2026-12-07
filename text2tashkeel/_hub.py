@@ -91,11 +91,19 @@ def _model_path(file: HubFile) -> str:
         raise _DownloadFailed(source, e) from e
 
 
-def _session(onnx_path, providers):
-    """An InferenceSession with TT_ORT_THREADS intra- and inter-op threads, when set.
-    Set it to 1 under your own process pool, to avoid oversubscription."""
+class Runtime(NamedTuple):
+    """What a backend passes to ``_session``: the execution providers and the thread count."""
+
+    providers: list | None = None
+    threads: int | None = None
+
+
+def _session(onnx_path, runtime: Runtime | None):
+    """An InferenceSession. *runtime.threads* sets the intra- and inter-op threads, else
+    TT_ORT_THREADS when set."""
+    providers, threads = runtime or Runtime()
     opts = ort.SessionOptions()
-    threads = os.environ.get("TT_ORT_THREADS")
+    threads = threads or os.environ.get("TT_ORT_THREADS")
     if threads:
         opts.intra_op_num_threads = int(threads)
         opts.inter_op_num_threads = int(threads)

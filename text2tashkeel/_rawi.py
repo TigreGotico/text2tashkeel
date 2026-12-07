@@ -29,14 +29,14 @@ def _bare(nfd: str) -> str:
 class _RawiVocab(_hub._Backend):
     """A session and the char and class vocabulary of a rawi vocab JSON."""
 
-    def __init__(self, onnx_path: Path, vocab_path: Path, providers) -> None:
+    def __init__(self, onnx_path: Path, vocab_path: Path, runtime) -> None:
         v = json.loads(Path(vocab_path).read_text(encoding="utf-8"))
         self.c2i = dict(v["char_to_idx"])
         self.i2d = {i: s for s, i in dict(v["diac_to_idx"]).items()}
         self.i2a = _arabic_classes(self.i2d)
         self.classes = tuple(self.i2d[i] for i in range(len(self.i2d)))
         self.unk = self.c2i.get("<UNK>", 1)
-        self.sess = _hub._session(onnx_path, providers)
+        self.sess = _hub._session(onnx_path, runtime)
 
     def _ids(self, bare: str) -> np.ndarray:
         return np.array([[self.c2i.get(c, self.unk) for c in bare]], dtype=np.int64)
@@ -54,11 +54,11 @@ class _RawiBackend(_RawiVocab):
 
     constrained = True
 
-    def __init__(self, onnx_path: Path, vocab_path: Path, providers=None,
+    def __init__(self, onnx_path: Path, vocab_path: Path, runtime=None,
                  preserve_orthography: bool = True,
                  respect_existing: bool = True,
                  allow_restoration: bool = False) -> None:
-        super().__init__(onnx_path, vocab_path, providers)
+        super().__init__(onnx_path, vocab_path, runtime)
         self.preserve_orthography = preserve_orthography
         self.respect_existing = respect_existing
         self.allow_restoration = allow_restoration
@@ -143,10 +143,10 @@ class _RawiV3Backend(_RawiBackend):
     constraints keep: the gate is open there."""
 
     def __init__(self, onnx_path: Path, vocab_path: Path, threshold: float = 0.5,
-                 providers=None, preserve_orthography: bool = True,
+                 runtime=None, preserve_orthography: bool = True,
                  respect_existing: bool = True,
                  allow_restoration: bool = False) -> None:
-        super().__init__(onnx_path, vocab_path, providers, preserve_orthography,
+        super().__init__(onnx_path, vocab_path, runtime, preserve_orthography,
                          respect_existing, allow_restoration)
         self.threshold = threshold
 
@@ -244,11 +244,11 @@ class _StitchedEnsembleBackend(_RawiBackend):
     ``gated_logits`` (rawi-fasih) gives only the ``gated_cls`` decision, and the
     constraints project that decision instead."""
 
-    def __init__(self, onnx_path: Path, vocab_path: Path, providers=None,
+    def __init__(self, onnx_path: Path, vocab_path: Path, runtime=None,
                  preserve_orthography: bool = True,
                  respect_existing: bool = True,
                  allow_restoration: bool = False) -> None:
-        super().__init__(onnx_path, vocab_path, providers, preserve_orthography,
+        super().__init__(onnx_path, vocab_path, runtime, preserve_orthography,
                          respect_existing, allow_restoration)
         self.has_logits = "gated_logits" in {o.name for o in self.sess.get_outputs()}
 
