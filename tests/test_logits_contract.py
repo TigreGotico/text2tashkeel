@@ -10,7 +10,7 @@ import pytest
 from text2tashkeel import (
     ORTHOGRAPHIC_MARKS, Diacritizer, allowed_classes, is_cached, pinned_class, source_marks,
 )
-from text2tashkeel.orthography import VOCALIC_MARKS
+from text2tashkeel.orthography import ALIFS, VOCALIC_MARKS
 
 ROOT = Path(__file__).parents[1]
 MODELS = ROOT / "text2tashkeel/models"
@@ -32,7 +32,7 @@ def masked_argmax(text, logits, classes, preserve=True, respect=True, restore=Fa
         if pin >= 0:
             out.append(pin)
         elif preserve:
-            allowed = allowed_classes(classes, here, restore)
+            allowed = allowed_classes(classes, here, restore, ch)
             out.append(max(allowed, key=lambda j: (row[j], -j)) if allowed else 0)
         else:
             out.append(int(row.argmax()))
@@ -84,7 +84,14 @@ def test_rawi_ensemble_decodes_to_the_golden_classes():
             kept = [(int(g), w) for g, w in zip(got if got is not None else [], row["int8"][mode]) if w != -1]
             assert [g for g, _ in kept] == [w for _, w in kept], (row["text"], mode)
             checked += len(kept)
-    assert checked == 27717
+    assert checked == 27781
+
+
+@pytest.mark.parametrize("model", ["rawi-ensemble", "rawi-v3-int8"])
+def test_the_alif_of_anna_takes_no_shadda(model):
+    word = unicodedata.normalize("NFD", Diacritizer(model).diacritize("اني اعلم ان الله").split()[2])
+    assert word[0] == "ا"
+    assert "\u0651" not in word[1:word.index("ن")]
 
 
 def test_the_argmax_of_gated_logits_is_gated_cls():
@@ -125,7 +132,7 @@ def test_rawi_fasih_has_no_logits_output():
 def test_the_golden_file_holds_the_argmax_of_each_mask_mode(ref):
     d = Diacritizer("rawi-ensemble")
     backend = d._load()
-    assert len(GOLDEN["inputs"]) == 200
+    assert len(GOLDEN["inputs"]) == 201
     checked = total = 0
     for row in GOLDEN["inputs"]:
         bare, logits, classes = d.logits(row["text"])
@@ -151,6 +158,7 @@ def test_the_sidecar_states_the_file_in_the_wheel():
     assert [o["name"] for o in side["tensors"]["outputs"]] == ["gated_cls", "gated_logits"]
     assert [i["name"] for i in side["tensors"]["inputs"]] == ["input"]
     assert side["input"]["unknown_id"] == backend.unk
+    assert side["constraints"]["no_shadda_letters"] == sorted(map(ord, ALIFS))
     assert side["input"]["char_to_id"] == backend.c2i
     classes = backend.classes
     assert ["".join(map(chr, c["label"])) for c in side["classes"]] == list(classes)

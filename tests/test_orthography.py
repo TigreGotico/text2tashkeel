@@ -89,6 +89,14 @@ def test_a_silent_letter_leaves_the_model_free():
     assert allowed_classes(classes, set(), allow_restoration=False) == [0, 1]
 
 
+def test_an_alif_takes_no_shadda():
+    classes = ["", "َ", "َّ", "ٔ", "ٔ" + "َّ"]
+    for letter in ("ا", "ى", "آ"):
+        assert allowed_classes(classes, set(), True, letter) == [0, 1, 3]
+        assert allowed_classes(classes, {"ٔ"}, False, letter) == [3]
+    assert allowed_classes(classes, set(), True, "ن") == [0, 1, 2, 3, 4]
+
+
 def test_projection_keeps_the_vowel_and_fixes_the_letter():
     """The half the model was asked about survives; the half it wasn't is corrected."""
     classes = ["", "َ", "ٔ", "ٔ" + "َ", MADDA + "َ", MADDA]

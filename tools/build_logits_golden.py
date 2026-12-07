@@ -71,6 +71,7 @@ EDGE_CASES = [
     "كِتَابٌ",
     "مُدَرِّسَةٌ",
     "إن الله",
+    "اني اعلم ان الله",
     "\t\n",
 ]
 
@@ -97,7 +98,7 @@ def masked_argmax(text: str, logits, classes, preserve: bool, respect: bool, res
         if pin >= 0:
             out.append(pin)
         elif preserve:
-            allowed = allowed_classes(classes, here, restore)
+            allowed = allowed_classes(classes, here, restore, ch)
             out.append(_pick(row, allowed) if allowed else 0)
         else:
             out.append(_pick(row, range(len(row))))

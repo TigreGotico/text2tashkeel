@@ -51,7 +51,7 @@ The onnxruntime session loads on the first call. A constraint flag that is not `
 
 ```python
 from text2tashkeel import Diacritizer
-Diacritizer().diacritize("اكرم محمد ابراهيم")                          # 'اَكْرَمَ مُحَمَّدٌ ابْرَاهِيمَ'
+Diacritizer().diacritize("اكرم محمد ابراهيم")                          # 'اُكْرَمَ مُحَمَّدٌ اِبْرَاهِيمَ'
 Diacritizer(allow_restoration=True).diacritize("اكرم محمد ابراهيم")  # 'أَكْرَمَ مُحَمَّدٌ إبْرَاهِيمَ'
 ```
 
@@ -75,11 +75,11 @@ The masked argmax gives the class of each character:
 
 1. A character that is not a letter (category L*) gets class 0.
 2. When the source marks of the character have a mark that is not in `ORTHOGRAPHIC_MARKS`, and `pinned_class(classes, marks)` is not `-1`, the class is that pinned class.
-3. Else the argmax over `allowed_classes(classes, marks, allow_restoration)`. On a tie, the lowest id wins. An empty list gives class 0.
+3. Else the argmax over `allowed_classes(classes, marks, allow_restoration, letter)`. A letter in `text2tashkeel.orthography.ALIFS` (ا, ى, آ) takes no class with a shadda (U+0651). On a tie, the lowest id wins. An empty list gives class 0.
 
-The marks are the set of Mn code points on the same character after NFD (`source_marks`). The mask reads nothing else. A consumer removes the marks by category Mn with its own Unicode tables. The sidecar lists the Mn ranges of one Unicode version for information only. The Arabic marks that the model labels (U+064B to U+0655, U+0670) are Mn in each Unicode version. With the default flags, `.decode(bare, masked argmax)` is equal to `.diacritize(text)` for `rawi-v3-int8`, `rawi-v2` and `rawi-v2-int8`. For `rawi-ensemble`, `.diacritize` applies `project_class` to the `gated_cls` decision, and on about 3 % of sentences the two give different text.
+The marks are the set of Mn code points on the same character after NFD (`source_marks`). The mask reads nothing else. A consumer removes the marks by category Mn with its own Unicode tables. The sidecar lists the Mn ranges of one Unicode version for information only. The Arabic marks that the model labels (U+064B to U+0655, U+0670) are Mn in each Unicode version. With the default flags, `.decode(bare, masked argmax)` is equal to `.diacritize(text)` for `rawi-ensemble`, `rawi-v3-int8`, `rawi-v2` and `rawi-v2-int8`. `rawi-fasih` has no `gated_logits`, so its `.diacritize` applies `project_class` to the `gated_cls` decision.
 
-`text2tashkeel/models/rawi_ensemble.int8.contract.json` is in the wheel next to the stitched file. It holds the SHA-256 of the file, the Hugging Face repositories and revisions of the members and their PyTorch checkpoints, the tensor names, types and shapes, the character vocabulary with the unknown id, the code points that NFD removal deletes, the label and the written marks of each class, and the `allowed_classes` and `pinned_class` tables. `tests/data/logits_golden.json` gives the argmax of 200 inputs with no mask and with each mask mode. `tools/build_ensemble_v2v3_onnx.py --sidecar` writes the JSON; `tools/build_logits_golden.py` writes the golden file.
+`text2tashkeel/models/rawi_ensemble.int8.contract.json` is in the wheel next to the stitched file. It holds the SHA-256 of the file, the Hugging Face repositories and revisions of the members and their PyTorch checkpoints, the tensor names, types and shapes, the character vocabulary with the unknown id, the code points that NFD removal deletes, the label and the written marks of each class, and the `allowed_classes` and `pinned_class` tables, and the `no_shadda_letters`. `tests/data/logits_golden.json` gives the argmax of 201 inputs with no mask and with each mask mode. `tools/build_ensemble_v2v3_onnx.py --sidecar` writes the JSON; `tools/build_logits_golden.py` writes the golden file.
 
 ### `.decode(bare: str, classes_per_char) -> str`
 
@@ -112,7 +112,7 @@ These names restrict the class that a letter takes to the marks that the input a
 
 - `ORTHOGRAPHIC_MARKS`: a `frozenset` of the three marks that are part of the spelling: hamza above, hamza below and madda. A class that drops or swaps one of them changes the word.
 - `source_marks(text, normalize) -> (bases, marks)`: splits *text* with the function *normalize* (the NFD of the model) into the base characters and, for each one, the set of marks on it. The two index-align with the rows of `logits`.
-- `allowed_classes(classes, marks_here, allow_restoration=False) -> list[int]`: the ids that a letter with the source marks *marks_here* may take. A letter with an orthographic mark takes only the classes with exactly that set; a madda takes only the class with the madda alone. A letter with none takes the classes with none, or every class when `allow_restoration` is true.
+- `allowed_classes(classes, marks_here, allow_restoration=False, letter="") -> list[int]`: the ids that a letter with the source marks *marks_here* may take. A letter with an orthographic mark takes only the classes with exactly that set; a madda takes only the class with the madda alone. A letter with none takes the classes with none, or every class when `allow_restoration` is true. When *letter* is in `ALIFS`, no class with a shadda is allowed.
 - `pinned_class(classes, marks_here) -> int`: the id of the shortest class that spells the set *marks_here* exactly, or `-1` when no class does. Use it where the input has vowel marks already.
 - `project_class(classes, predicted, marks_here, allow_restoration=False) -> int`: for a model that gives one class id and no logits. It keeps the vowel marks of class *predicted* and replaces its orthographic marks with the source marks. When no class spells the result, it takes the nearest allowed class.
 

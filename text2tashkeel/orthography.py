@@ -27,6 +27,7 @@ __all__ = [
     "pinned_class",
     "project_class",
     "MADDA",
+    "ALIFS",
 ]
 
 #: Marks that are part of the SPELLING: written, never omitted, never restored.
@@ -42,6 +43,10 @@ ORTHOGRAPHIC_MARKS = frozenset({
 #: a possible reading of Arabic, so it is not offered — otherwise projecting a
 #: predicted "hamza + fatḥa" onto a madda would yield ⟨آَ⟩, which nobody writes.
 MADDA = "ٓ"
+
+#: Letters of prolongation take no shadda: Wright, Grammar I (1896) §6 and §11 Rem. b, pp. 9, 14.
+ALIFS = frozenset({"ا", "ى", "آ"})
+SHADDA = "ّ"
 
 #: Marks the writing OMITS: what the reader supplies, and what a diacritizer is for.
 VOCALIC_MARKS = frozenset({
@@ -80,6 +85,7 @@ def allowed_classes(
     classes: Sequence[str],
     marks_here: Set[str],
     allow_restoration: bool = False,
+    letter: str = "",
 ) -> List[int]:
     """The ids in *classes* (the ``classes`` of ``Diacritizer.logits``) that a letter with *marks_here* may take.
 
@@ -88,6 +94,7 @@ def allowed_classes(
     * The source carries none → the model is free, and may restore one
       (``allow_restoration``), because a defectively-spelled alif is a real thing
       these models are built to fix.
+    * A *letter* in :data:`ALIFS` takes no class with a shadda.
     """
     here = _orthographic(marks_here)
     if MADDA in here:
@@ -95,10 +102,14 @@ def allowed_classes(
         # is possible and the model is not asked.
         return [i for i, c in enumerate(classes) if set(c) == {MADDA}]
     if here:
-        return [i for i, c in enumerate(classes) if _orthographic(c) == here]
-    if allow_restoration:
-        return list(range(len(classes)))
-    return [i for i, c in enumerate(classes) if not _orthographic(c)]
+        allowed = [i for i, c in enumerate(classes) if _orthographic(c) == here]
+    elif allow_restoration:
+        allowed = list(range(len(classes)))
+    else:
+        allowed = [i for i, c in enumerate(classes) if not _orthographic(c)]
+    if letter in ALIFS:
+        return [i for i in allowed if SHADDA not in classes[i]]
+    return allowed
 
 
 def pinned_class(classes: Sequence[str], marks_here: Set[str]) -> int:

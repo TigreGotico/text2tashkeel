@@ -13,7 +13,7 @@ import numpy as np
 
 from text2tashkeel import _hub
 from text2tashkeel.orthography import (
-    ORTHOGRAPHIC_MARKS as _ORTHO_MARKS, allowed_classes, pinned_class, project_class, source_marks,
+    ALIFS, ORTHOGRAPHIC_MARKS as _ORTHO_MARKS, allowed_classes, pinned_class, project_class, source_marks,
 )
 
 
@@ -100,7 +100,7 @@ class _RawiBackend(_RawiVocab):
                     fixed[i] = pin
                     continue
             if self.preserve_orthography:
-                mask[i] = self._allowed(classes, marks)
+                mask[i] = self._allowed(classes, marks, ch)
         # argmax takes the first maximum, so a tie goes to the lowest allowed id.
         masked = np.where(mask, logits, -np.inf)
         out = masked.argmax(-1)
@@ -111,11 +111,12 @@ class _RawiBackend(_RawiVocab):
             out[i] = c
         return out
 
-    def _allowed(self, classes, marks) -> np.ndarray:
-        key = (frozenset(marks), self.allow_restoration)
+    def _allowed(self, classes, marks, letter) -> np.ndarray:
+        letter = letter if letter in ALIFS else ""
+        key = (frozenset(marks), self.allow_restoration, letter)
         if key not in self._masks:
             mask = np.zeros(len(classes), dtype=bool)
-            mask[allowed_classes(classes, marks, self.allow_restoration)] = True
+            mask[allowed_classes(classes, marks, self.allow_restoration, letter)] = True
             self._masks[key] = mask
         return self._masks[key]
 
