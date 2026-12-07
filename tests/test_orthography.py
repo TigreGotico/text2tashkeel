@@ -94,7 +94,7 @@ def test_an_alif_takes_no_shadda():
     for letter in ("ا", "ٱ"):
         assert allowed_classes(classes, set(), False, letter) == [0, 1]
         assert allowed_classes(classes, set(), True, letter) == [0, 1, 3, 4]
-    # a hamza alif geminates: سَأَّلَ
+    # a hamza alif geminates, as in سَأَّالٌ (Wright I §11 Rem. c)
     assert allowed_classes(classes, {"ٔ"}, False, "ا") == [3, 4]
     assert allowed_classes(classes, set(), True, "ى") == [0, 1, 2, 3, 4]
     assert allowed_classes(classes, set(), True, "ن") == [0, 1, 2, 3, 4]

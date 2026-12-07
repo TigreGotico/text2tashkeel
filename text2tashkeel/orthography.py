@@ -47,7 +47,7 @@ MADDA = "ٓ"
 
 #: An alif never geminates, and shadda marks a geminate. Sibawayh, al-Kitāb (ed. Hārūn) IV, idghām:
 #: «لأن الألف لا تدغم في الألف»; Ibn Jinnī, Sirr ṣināʿat al-iʿrāb II: «لأن الألف لا تدغم أبدا»;
-#: Wright, Grammar I §11 Rem. b. A hamza alif geminates (Rem. c: سَأَّلَ), so the rule skips it.
+#: Wright, Grammar I §11 Rem. b. A hamza alif geminates (Rem. c: سَأَّالٌ), so the rule skips it.
 ALIFS = frozenset({"ا", "ٱ"})
 SHADDA = "ّ"
 
