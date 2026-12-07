@@ -34,7 +34,7 @@ DEV_DEFAULT = [
 def test_allow_restoration_is_off_by_default():
     for fn in (Diacritizer.__init__, build_backend):
         assert inspect.signature(fn).parameters["allow_restoration"].default is None
-    assert Diacritizer().backend.allow_restoration is False
+    assert Diacritizer()._load().allow_restoration is False
     assert build_backend("rawi-v2-int8").allow_restoration is False
 
 
