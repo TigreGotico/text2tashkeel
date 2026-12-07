@@ -10,7 +10,8 @@ For each input, the file gives the input ids and, for each character, the argmax
   exports of the PyTorch checkpoints that `tools/loom/export_rawi_loom.py` reads.
 
 The inputs are sentences of benchmarks/data/clartts-test.txt (bare, partly marked, fully
-marked) and the edge cases in EDGE_CASES. Every value in the file is an integer.
+marked) and the edge cases in EDGE_CASES. Every value in the file is an integer. A character
+whose best two candidate logits are within TIE gets -1: the test does not check it.
 """
 from __future__ import annotations
 
@@ -28,6 +29,9 @@ from text2tashkeel.orthography import ORTHOGRAPHIC_MARKS, VOCALIC_MARKS
 
 ROOT = Path(__file__).parents[1]
 OUT = ROOT / "tests/data/logits_golden.json"
+
+# int8 kernels differ between CPUs by about 0.01; a closer top-2 can flip the argmax.
+TIE = 0.05
 
 # Mask modes: (preserve_orthography, respect_existing, allow_restoration).
 MODES = {
@@ -71,10 +75,18 @@ EDGE_CASES = [
 ]
 
 
+def _pick(row, candidates) -> int:
+    """The best candidate (the lowest id on a tie), or -1 when the best two are within TIE."""
+    ranked = sorted(candidates, key=lambda j: (-row[j], j))
+    if len(ranked) > 1 and row[ranked[0]] - row[ranked[1]] < TIE:
+        return -1
+    return int(ranked[0])
+
+
 def masked_argmax(text: str, logits, classes, preserve: bool, respect: bool, restore: bool) -> list[int]:
     """The class of each character of the NFD text without its marks, under the constraints."""
     if not (preserve or respect):
-        return [int(i) for i in logits.argmax(-1)]
+        return [_pick(row, range(len(row))) for row in logits]
     bare, marks = source_marks(unicodedata.normalize("NFD", text), str)
     out = []
     for row, ch, here in zip(logits, bare, marks):
@@ -86,9 +98,9 @@ def masked_argmax(text: str, logits, classes, preserve: bool, respect: bool, res
             out.append(pin)
         elif preserve:
             allowed = allowed_classes(classes, here, restore)
-            out.append(max(allowed, key=lambda j: (row[j], -j)) if allowed else 0)
+            out.append(_pick(row, allowed) if allowed else 0)
         else:
-            out.append(int(row.argmax()))
+            out.append(_pick(row, range(len(row))))
     return out
 
 

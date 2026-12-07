@@ -121,12 +121,21 @@ def test_the_golden_file_holds_the_argmax_of_each_mask_mode(ref):
     d = Diacritizer("rawi-ensemble")
     backend = d._load()
     assert len(GOLDEN["inputs"]) == 200
+    checked = total = 0
     for row in GOLDEN["inputs"]:
         bare, logits, classes = d.logits(row["text"])
         assert row["ids"] == ([int(i) for i in backend._ids(bare)[0]] if bare else [])
         for mode, flags in GOLDEN["modes"].items():
             got = masked_argmax(row["text"], logits, classes, *flags) if bare else []
-            assert got == row[ref][mode], (row["text"], mode)
+            gold = row[ref][mode]
+            assert len(got) == len(gold), (row["text"], mode)
+            # -1 marks a near tie (tools/build_logits_golden.py TIE) that int8 kernels may flip.
+            kept = [(g, w) for g, w in zip(got, gold) if w != -1]
+            assert [g for g, _ in kept] == [w for _, w in kept], (row["text"], mode)
+            checked += len(kept)
+            total += len(gold)
+    print(f"checked {checked} of {total} characters")
+    assert checked > 0.95 * total
 
 
 def test_the_sidecar_states_the_file_in_the_wheel():
