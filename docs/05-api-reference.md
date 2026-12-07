@@ -2,13 +2,13 @@
 
 <!-- agent-hint:
 covers: every public name of text2tashkeel (__all__), the Diacritizer flags, logits and decode, register_model arch values, the CLI flags
-source: text2tashkeel/__init__.py, text2tashkeel/_registry.py, text2tashkeel/waqf.py, text2tashkeel/__main__.py
+source: text2tashkeel/__init__.py, text2tashkeel/orthography.py, text2tashkeel/_registry.py, text2tashkeel/waqf.py, text2tashkeel/__main__.py
 generated: no; the `# 'value'` comments of the python blocks run in tests/test_docs.py
 verify: pytest -q tests/test_docs.py; python -m text2tashkeel --help
 see: 04-inference-pipeline.md, 08-models-and-benchmarks.md, 12-install-models-cli.md
 -->
 
-The public names are the names in `text2tashkeel.__all__`: `Diacritizer`, `diacritize`, `available_models`, `register_model`, `pausal`, `DEFAULT_MODEL`, `BUNDLED`, `EXTERNAL`, `UNCONSTRAINED` and `__version__`. A module with a leading underscore (`text2tashkeel._registry` and the others) is private and can change.
+The public names are the names in `text2tashkeel.__all__`: `Diacritizer`, `diacritize`, `available_models`, `register_model`, `pausal`, `ORTHOGRAPHIC_MARKS`, `source_marks`, `allowed_classes`, `pinned_class`, `project_class`, `DEFAULT_MODEL`, `BUNDLED`, `EXTERNAL`, `UNCONSTRAINED` and `__version__`. A module with a leading underscore (`text2tashkeel._registry` and the others) is private and can change.
 
 ## Model names
 
@@ -92,6 +92,33 @@ Removes the final short vowel or tanwīn of each Arabic word of vowelled *text*,
 from text2tashkeel import pausal
 pausal("ذَهَبَ الوَلَدُ إِلَى المَدْرَسَةِ")                           # 'ذَهَب الوَلَد إِلَى المَدْرَسَة'
 pausal("ذَهَبَ الوَلَدُ إِلَى المَدْرَسَةِ", phrase_final_only=True)   # 'ذَهَبَ الوَلَدُ إِلَى المَدْرَسَة'
+```
+
+## Orthography constraints
+
+These names restrict the class that a letter takes to the marks that the input already spells. A class is an id into the `classes` list that [`.logits()`](#logitstext-str) returns; each entry is the diacritic string of that class. *Source marks* are the marks that the input carries on one base character. Mask `logits` with `allowed_classes`, or pin a letter with `pinned_class`, before the argmax, then call [`.decode()`](#decodebare-str-classes_per_char---str).
+
+- `ORTHOGRAPHIC_MARKS`: a `frozenset` of the three marks that are part of the spelling: hamza above, hamza below and madda. A class that drops or swaps one of them changes the word.
+- `source_marks(text, normalize) -> (bases, marks)`: splits *text* with the function *normalize* (the NFD of the model) into the base characters and, for each one, the set of marks on it. The two index-align with the rows of `logits`.
+- `allowed_classes(classes, marks_here, allow_restoration=False) -> list[int]`: the ids that a letter with the source marks *marks_here* may take. A letter with an orthographic mark takes only the classes with exactly that set; a madda takes only the class with the madda alone. A letter with none takes the classes with none, or every class when `allow_restoration` is true.
+- `pinned_class(classes, marks_here) -> int`: the id of the shortest class that spells the set *marks_here* exactly, or `-1` when no class does. Use it where the input has vowel marks already.
+- `project_class(classes, predicted, marks_here, allow_restoration=False) -> int`: for a model that gives one class id and no logits. It keeps the vowel marks of class *predicted* and replaces its orthographic marks with the source marks. When no class spells the result, it takes the nearest allowed class.
+
+```python
+import unicodedata
+from text2tashkeel import ORTHOGRAPHIC_MARKS, allowed_classes, pinned_class, project_class, source_marks
+classes = ["", "\u064e", "\u0654", "\u0654\u064e", "\u0653"]   # no mark, fatha, hamza, hamza + fatha, madda
+nfd = lambda t: unicodedata.normalize("NFD", t)
+bases, marks = source_marks("\u0623\u0628", nfd)
+bases                                                          # '\u0627\u0628'
+sorted(m == "\u0654" for m in marks[0])                         # [True]
+len(ORTHOGRAPHIC_MARKS)                                        # 3
+allowed_classes(classes, marks[0])                             # [2, 3]
+allowed_classes(classes, marks[1])                             # [0, 1]
+allowed_classes(classes, marks[1], allow_restoration=True)     # [0, 1, 2, 3, 4]
+pinned_class(classes, {"\u064e"})                              # 1
+pinned_class(classes, {"\u064f"})                              # -1
+project_class(classes, 1, marks[0])                            # 3
 ```
 
 ## `register_model(name, onnx_path, vocab_path=None, *, arch="rawi", threshold=0.5)`
