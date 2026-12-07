@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.1.0a1](https://github.com/TigreGotico/text2tashkeel/tree/4.1.0a1) (2026-12-07)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/4.0.2a1...4.1.0a1)
+
+**Merged pull requests:**
+
+- feat: suite.py runs lists of sets and models and prints the result table [\#89](https://github.com/TigreGotico/text2tashkeel/pull/89) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [4.0.2a1](https://github.com/TigreGotico/text2tashkeel/tree/4.0.2a1) (2026-12-07)
 
 [Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/4.0.1a1...4.0.2a1)
