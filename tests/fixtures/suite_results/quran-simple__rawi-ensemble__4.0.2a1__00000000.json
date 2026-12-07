@@ -1,0 +1,1 @@
+{"set": {"name": "quran-simple", "sentences": 6236, "in_rawi_training": "no"}, "model": {"name": "rawi-ensemble"}, "text2tashkeel": "4.0.2a1", "speed": {"box": "laptop"}, "der": {"value": 0.1108}, "der_sukun_free": {"value": 0.0771}}

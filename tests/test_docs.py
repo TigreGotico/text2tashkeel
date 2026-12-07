@@ -54,6 +54,7 @@ def test_example_prints_its_comment(page, blocks):
 
 sys.path.insert(0, str(ROOT / "benchmarks"))
 import scoreboard  # noqa: E402
+import suite  # noqa: E402
 
 
 def _tables(marker):
@@ -65,22 +66,18 @@ def _tables(marker):
             yield page.name, rows[0], rows[2:]
 
 
-def test_der_by_set_tables_come_from_the_result_files():
-    runs = scoreboard.runs()
+def test_set_by_model_tables_are_the_suite_table_output():
+    marker = re.compile(r"<!-- results: suite.py table ?(.*?) -->\n\n")
+    results = suite.read_results(ROOT / "benchmarks" / "results")
     checked = 0
-    for page, header, rows in _tables("der-by-set"):
-        models = [h.strip("`") for h in header[3:-1]]
-        for row in rows:
-            name = row[0].strip("`")
-            record = runs[name, models[0]]
-            assert row[1] == f"{record['set']['sentences']:,}", f"{page}: {name} sentences"
-            assert row[2] == record["set"]["in_rawi_training"], f"{page}: {name} training note"
-            for model, cell in zip(models, row[3:-1]):
-                assert cell == f"{runs[name, model]['der']['value'] * 100:.2f}", f"{page}: {name} {model}"
-            lowest = min(scoreboard.MODELS, key=lambda m: runs[name, m]["der"]["value"])
-            assert row[-1] == f"`{lowest}`", f"{page}: {name} lowest is {lowest}"
+    for page in DOCS:
+        text = page.read_text(encoding="utf-8")
+        for m in marker.finditer(text):
+            args = suite.parser().parse_args(["table", *m[1].split()])
+            want = suite.table(results, args.format, args.metric)
+            assert text[m.end():m.end() + len(want)] == want, f"{page.name}: run `suite.py table {m[1]}`"
             checked += 1
-    assert checked >= len(scoreboard.SETS)
+    assert checked >= 2
 
 
 def test_model_rows_come_from_the_result_files():

@@ -9,12 +9,12 @@ see: 10-benchmark-report.md
 note: benchmarks/suite.py holds the scorer; tests/test_suite_scorer.py holds hand-computed counts for each rule on this page. A set is a regression set: record for each model if its training data holds the set.
 -->
 
-`benchmarks/suite.py` scores one model on one set of vowelled sentences and writes one JSON file. Each model gets the same input and the same rules, so the files compare.
+`benchmarks/suite.py` scores models on sets of vowelled sentences and writes one JSON file for each set and model. Each model gets the same input and the same rules, so the files compare.
 
 ## Score a model
 
 1. Put the set in a text file, one vowelled sentence on each line.
-2. Run the scorer. `--set` takes a name and the file.
+2. Run the scorer. `--set` takes a name and the file. `--set` and `--model` each take one or more values, and the scorer writes one file for each pair.
 
    ```bash
    python benchmarks/suite.py run --set news=news.txt --model rawi-ensemble --out results/
@@ -29,6 +29,8 @@ note: benchmarks/suite.py holds the scorer; tests/test_suite_scorer.py holds han
    ```bash
    python benchmarks/suite.py compare results/a.json results/b.json
    ```
+
+`--set all` gives each listed set, and `--model all` gives each registry name. Without `--limit`, `catt-ed-int8` scores the first 100 sentences of each set (`DEFAULT_LIMIT`), because it takes about 1 s for one sentence. `--limit 0` scores all sentences.
 
 The file name ends with a digest of the model files, so two revisions of one model do not write the same file.
 
@@ -72,15 +74,17 @@ In a set with more than one reference, a gold word is `form/form/...`. The model
 
 ## The metrics
 
-| Key | Meaning |
-| :--- | :--- |
-| `der` | Letters with wrong marks, divided by all letters. |
-| `der_sukun_free` | `der` where a sukun and no mark are the same. Sets differ in where they write the sukun. |
-| `der_no_case_ending` | The same without the last letter of each word. |
-| `der_marked` | The same on the letters that have a gold mark. Use it when the set is only partly vowelled. |
-| `der_aligned` | `der` on the sentences that are not `misaligned` or `crashed`. `der` includes them, so the two values show how much of the error comes from changed text. It has no interval, and it is `null` when no sentence is aligned. |
-| `wer` | Words with one or more wrong letters, divided by all words. |
-| `wer_no_case_ending` | The same without the last letter of each word. |
+| Key | Meaning | Case ending | No-mark letters |
+| :--- | :--- | :--- | :--- |
+| `der` | Letters with wrong marks, divided by all letters. | in | in |
+| `der_sukun_free` | `der` where a sukun and no mark are the same. Sets differ in where they write the sukun. | in | in |
+| `der_no_case_ending` | `der` without the last letter of each word. | out | in |
+| `der_marked` | `der` on the letters that have a gold mark. Use it when the set is only partly vowelled. | in | out |
+| `der_aligned` | `der` on the sentences that are not `misaligned` or `crashed`. `der` includes them, so the two values show how much of the error comes from changed text. It has no interval, and it is `null` when no sentence is aligned. | in | in |
+| `wer` | Words with one or more wrong letters, divided by all words. | in | in |
+| `wer_no_case_ending` | `wer` without the last letter of each word. | out | in |
+
+The two last columns name the scoring variant, as in Fadel et al. 2019 ("Arabic Text Diacritization Using Deep Neural Networks") and Alasmary et al. 2024 ("CATT: Character-based Arabic Tashkeel Transformer"). "Case ending" is `in` when the last letter of each word counts. "No-mark letters" is `in` when a letter with no mark in the reference counts. The `variants` key of each file holds the same values, with `sukun_equals_no_mark` for `der_sukun_free`.
 
 Each metric has a `value` and a `ci95`: the 2.5 and 97.5 percentiles of 1,000 bootstrap draws over sentences, with seed 0.
 
@@ -88,13 +92,34 @@ Each metric has a `value` and a `ci95`: the 2.5 and 97.5 percentiles of 1,000 bo
 
 | Key | Content |
 | :--- | :--- |
-| `set` | Name, sha256 of the file, number of sentences. |
+| `set` | Name, `url` (the address of a listed set, or the file name), sha256 of the file, the number of sentences scored (`sentences`), and `sentences_sha256`, the sha256 of the scored sentences joined with newlines. A listed set also has `licence` and `in_rawi_training`. |
 | `model` | Name, and each model file with its size and sha256. |
 | `text2tashkeel` | The package version. |
 | `counts` | The totals of each column. |
-| `speed` | The box label from the environment variable `BENCH_BOX` and the CPU model, `onnxruntime_threads`, the number of threads in the process (`process_threads`), then the median and 90th percentile of the time for one sentence in milliseconds, and letters for each second. |
+| `variants` | For each metric, `case_ending`, `no_mark_class` and `sukun_equals_no_mark`. |
+| `speed` | The box label from the environment variable `BENCH_BOX` (else the host name) and the CPU model, `onnxruntime_threads`, the number of threads in the process (`process_threads`), then the median and 90th percentile of the time for one sentence in milliseconds, and letters for each second. |
 | `confusion` | For each letter of an aligned sentence, one count under `gold marks > predicted marks`, for example `none > sukun`. `all` holds each letter. `alef_before_lam` holds the bare alef at the start of a word before a lam, where sets differ on the fatha of the article. |
 | `columns`, `sentences` | The counts of each sentence, for a paired comparison. |
+
+## Print the result table
+
+```bash
+python benchmarks/suite.py table --results benchmarks/results/ --format md
+```
+
+`table` reads each JSON file in the directory and prints a set × model table of the strict DER and a table of the sukun-free DER, in percent. `--metric der` prints only one table. The header of the last column names the scoring variant. The column `n` gives the number of sentences scored; it is `mixed` when the cells of a row differ, and then each cell gives its own `n`. When the cells differ in text2tashkeel version or box, each cell gets a number, and a list under the tables gives the version and box of each number. Otherwise one line gives them. `--format tsv` prints one line for each cell, with the version and the box.
+
+The tables of [Models and benchmarks](08-models-and-benchmarks.md) and of the [benchmark report](10-benchmark-report.md) are this output. `tests/test_docs.py` compares each table after a `<!-- results: suite.py table ... -->` marker with the output of `table` for the arguments in the marker. After a change to a result file, write the new output into each table.
+
+## Run the full grid on one CPU
+
+This command scores each registry name on each listed set, with one thread, at the lowest priority:
+
+```bash
+OMP_NUM_THREADS=1 BENCH_BOX=laptop CAP_TIME=86400 nice -n 19 ~/AgentWorkspaces/tools/cap python benchmarks/suite.py run --set all --model all --out benchmarks/results/
+```
+
+The scorer sets one onnxruntime thread for each model and keeps the main thread on one CPU. `catt-ed-int8` scores the first 100 sentences of each set.
 
 `compare` gives, for each metric, the difference of the second file from the first with a paired bootstrap interval. It also gives an exact McNemar test on the sentences that only one of the two models got fully correct.
 

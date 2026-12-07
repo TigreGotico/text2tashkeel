@@ -57,21 +57,23 @@ Any onnxruntime (web, C++, Rust, mobile) runs the graph with no gate code of its
 
 Each set is a regression set. The column "In rawi training" tells if the rawi training corpus holds the set (`yes`, `partly` or `no`). `rawi-ensemble` has the lowest strict DER only on `ours-test-sample`, its own corpus. On each other set, a model from outside rawi has the lowest strict DER:
 
-<!-- results: der-by-set -->
+<!-- results: suite.py table --metric der -->
 
-| Set | Sentences | In rawi training | `rawi-ensemble` | `barq` | Lowest |
-| :--- | ---: | :--- | ---: | ---: | :--- |
-| `ours-test-sample` | 10,257 | yes | 2.60 | 3.62 | `rawi-ensemble` |
-| `catt-gt` | 742 | no | 10.39 | 9.56 | `barq` |
-| `wikinews-2024` | 356 | no | 10.54 | 8.91 | `barq` |
-| `wikinews-2024-any-reference` | 356 | no | 9.63 | 8.08 | `barq` |
-| `wikinews-2014` | 393 | partly | 5.22 | 3.50 | `libtashkeel` |
-| `wikinews-2014-clean` | 274 | no | 5.85 | 3.90 | `libtashkeel` |
-| `clartts-test` | 205 | partly | 9.05 | 5.81 | `barq` |
-| `clartts-test-clean` | 66 | no | 9.24 | 6.76 | `bilstm` |
-| `quran-simple` | 6,236 | no | 11.08 | 6.01 | `bilstm` |
+| Set | n | In rawi training | `rawi-ensemble` | `rawi-v2-int8` | `bilstm` | `libtashkeel` | `rawi-fasih` | `barq` | Lowest strict DER (der %: case ending in, no-mark letters in) |
+| :--- | ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| `catt-gt` | 742 | no | 10.39 | 10.71 | 15.15 | 11.64 | 9.57 | 9.56 | `barq` |
+| `wikinews-2024` | 356 | no | 10.54 | 11.20 | 16.50 | 10.94 | 9.39 | 8.91 | `barq` |
+| `wikinews-2024-any-reference` | 356 | no | 9.63 | 10.37 | 16.03 | 10.18 | 8.64 | 8.08 | `barq` |
+| `quran-simple` | 6,236 | no | 11.08 | 11.58 | 4.71 | 15.10 | 10.55 | 6.01 | `bilstm` |
+| `wikinews-2014` | 393 | partly | 5.22 | 5.73 | 11.39 | 2.11 | 3.69 | 3.50 | `libtashkeel` |
+| `wikinews-2014-clean` | 274 | no | 5.85 | 6.34 | 12.41 | 2.11 | 4.02 | 3.90 | `libtashkeel` |
+| `clartts-test` | 205 | partly | 9.05 | 9.19 | 6.41 | 12.61 | 7.74 | 5.81 | `barq` |
+| `clartts-test-clean` | 66 | no | 9.24 | 9.75 | 5.97 | 12.31 | 7.84 | 6.76 | `bilstm` |
+| `ours-test-sample` | 10,257 | yes | 2.60 | 2.85 | 6.11 | 8.79 | 2.67 | 3.62 | `rawi-ensemble` |
 
-The values are strict DER in percent; "Lowest" compares the six models of the [benchmark report](10-benchmark-report.md). `barq` has a lower strict DER than `rawi-ensemble` on each set except `ours-test-sample`.
+Each cell: text2tashkeel 1.3.0a1, box `homelab-200`. n is the number of sentences scored.
+
+The values are strict DER in percent. `python benchmarks/suite.py table --metric der` prints this table from `benchmarks/results/`. The [benchmark report](10-benchmark-report.md) also gives the sukun-free DER. `barq` has a lower strict DER than `rawi-ensemble` on each set except `ours-test-sample`.
 
 The table below has one row for each name, on `ours-test-sample`. Six names have a suite run on all 10,257 sentences. The other five names have only the registry measurement on the first 1,000 sentences (`catt-ed-int8`: the first 100), from [`benchmarks/results/registry-ours-test-sample.tsv`](../benchmarks/results/registry-ours-test-sample.tsv). Compare rows with the same "Set" value. MB is the sum of the files that the name loads.
 

@@ -180,7 +180,9 @@ def test_run_scores_the_bundled_default_model_and_names_its_files(tmp_path, monk
     assert result["model"]["bytes"] == sum(f["bytes"] for f in result["model"]["files"]) > 1_000_000
     assert len(result["sentences"]) == 2 and len(result["sentences"][0]) == len(suite.COUNTS)
     assert result["speed"]["median_ms"] > 0
-    assert result["speed"]["box"] == "unnamed" and result["speed"]["cpu"]
+    assert result["speed"]["box"] == __import__("socket").gethostname() and result["speed"]["cpu"]
+    assert result["set"]["url"] == "set.txt"
+    assert result["variants"]["der_no_case_ending"]["case_ending"] is False
     assert result["der_aligned"] == result["der"]["value"]
     assert sum(result["confusion"]["all"].values()) == 18 + 3
     json.dumps(result)
@@ -233,7 +235,8 @@ def test_load_checks_the_sha256_and_the_number_of_sentences(tmp_path, monkeypatc
     monkeypatch.setitem(sets.SETS, "tiny", good)
     result = suite.run("tiny", None, "rawi-ensemble")
     assert result["set"] == {"name": "tiny", "sha256": good.sha256, "url": good.url, "licence": "x",
-                             "in_rawi_training": "no", "sentences": 2}
+                             "in_rawi_training": "no", "sentences": 2,
+                             "sentences_sha256": hashlib.sha256("كَتَبَ\nذَهَبَ".encode()).hexdigest()}
 
 
 def test_each_listed_set_has_a_pinned_url_and_a_sha256():

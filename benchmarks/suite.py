@@ -1,10 +1,12 @@
-"""Score one model on one regression set, and compare two scored models.
+"""Score models on regression sets, compare two scored models, and print the result table.
 
-    python benchmarks/suite.py run --set wikinews=wikinews.txt --model rawi-ensemble --out results/
+    python benchmarks/suite.py run --set catt-gt wikinews=wikinews.txt --model rawi-ensemble barq --out results/
     python benchmarks/suite.py compare results/a.json results/b.json
+    python benchmarks/suite.py table --results results/ --format md
 
-A set is a text file with one vowelled sentence on each line. `run` writes
-`<set>__<model>__<version>__<model file digest>.json`. docs/14-regression-suite.md gives the metrics.
+A set is a text file with one vowelled sentence on each line. `run` writes one
+`<set>__<model>__<version>__<model file digest>.json` for each set and model.
+docs/14-regression-suite.md gives the metrics.
 """
 from __future__ import annotations
 
@@ -15,6 +17,7 @@ import json
 import math
 import os
 import platform
+import socket
 import statistics
 import sys
 import time
@@ -39,7 +42,20 @@ RATES = {"der": ("err", "letters"), "der_sukun_free": ("sukun_free_err", "letter
          "der_no_case_ending": ("core_err", "core_letters"),
          "der_marked": ("marked_err", "marked"),
          "wer": ("word_err", "words"), "wer_no_case_ending": ("word_core_err", "words")}
+# metric → its scoring variant (Fadel et al. 2019; Alasmary et al. 2024): "case_ending" is true when
+# the last letter of each word counts, "no_mark_class" when a letter whose reference has no mark counts.
+VARIANTS = {
+    "der": {"case_ending": True, "no_mark_class": True, "sukun_equals_no_mark": False},
+    "der_sukun_free": {"case_ending": True, "no_mark_class": True, "sukun_equals_no_mark": True},
+    "der_no_case_ending": {"case_ending": False, "no_mark_class": True, "sukun_equals_no_mark": False},
+    "der_marked": {"case_ending": True, "no_mark_class": False, "sukun_equals_no_mark": False},
+    "der_aligned": {"case_ending": True, "no_mark_class": True, "sukun_equals_no_mark": False},
+    "wer": {"case_ending": True, "no_mark_class": True, "sukun_equals_no_mark": False},
+    "wer_no_case_ending": {"case_ending": False, "no_mark_class": True, "sukun_equals_no_mark": False},
+}
 SEED, DRAWS = 0, 1000
+#: The sentences that `run` scores when no --limit is given: catt-ed-int8 takes about 1 s for one sentence.
+DEFAULT_LIMIT = {"catt-ed-int8": 100}
 
 
 def strip_marks(text: str) -> str:
@@ -217,25 +233,17 @@ def _cpu_model() -> str:
 
 
 def model_files(name: str) -> list[dict]:
-    """The model files that the backend of *name* opens."""
+    """The files of *name* in the registry, downloaded when the cache has no copy."""
     from text2tashkeel import _external, _hub, _registry
 
-    _registry._build.cache_clear()   # a cached ensemble member opens no file
-    files: list[str] = []
-    real = {(_hub, "_model_path"): _hub._model_path, (_external, "fetch"): _external.fetch}
-    for (module, attr), function in real.items():
-        def record(arg, function=function):
-            files.append(function(arg))
-            return files[-1]
+    hub_files, external_files = _registry._FILES[name]
+    paths = [_hub._model_path(f) for f in hub_files] + [_external.fetch(f) for f in external_files]
+    return [{"file": Path(f).name, "bytes": os.path.getsize(f), "sha256": _sha256(f)} for f in paths]
 
-        setattr(module, attr, record)
-    try:
-        _registry._REGISTRY[name](None)
-    finally:
-        for (module, attr), function in real.items():
-            setattr(module, attr, function)
-    return [{"file": Path(f).name, "bytes": os.path.getsize(f), "sha256": _sha256(f)}
-            for f in dict.fromkeys(files)]
+
+def box() -> str:
+    """The label of this machine: `BENCH_BOX`, else the host name."""
+    return os.environ.get("BENCH_BOX") or socket.gethostname()
 
 
 def run(set_name: str, set_path: str | None, model_name: str, limit: int = 0) -> dict:
@@ -248,7 +256,7 @@ def run(set_name: str, set_path: str | None, model_name: str, limit: int = 0) ->
 
     if set_path:
         gold = [line.strip() for line in Path(set_path).read_text("utf-8").splitlines() if line.strip()]
-        about = {"sha256": _sha256(set_path)}
+        about = {"sha256": _sha256(set_path), "url": Path(set_path).name}
         any_reference = False
     else:
         known, gold = load_sets().load(set_name)
@@ -256,7 +264,7 @@ def run(set_name: str, set_path: str | None, model_name: str, limit: int = 0) ->
                  "in_rawi_training": known.in_rawi_training}
         any_reference = known.any_reference
     gold = gold[:limit] if limit > 0 else gold
-    cpus = os.sched_getaffinity(0) if hasattr(os, "sched_setaffinity") else None
+    cpus = os.sched_getaffinity(0) if hasattr(os, "sched_getaffinity") else None
     if cpus:   # before the model loads, so that its runtime sizes its thread pool for one CPU
         os.sched_setaffinity(0, {min(cpus)})
     rows, ms = [], []
@@ -286,12 +294,14 @@ def run(set_name: str, set_path: str | None, model_name: str, limit: int = 0) ->
             os.environ["TT_ORT_THREADS"] = ort_threads
         _registry._build.cache_clear()   # no one-thread session stays for a later caller
     return {
-        "set": {"name": set_name, **about, "sentences": len(gold)},
+        "set": {"name": set_name, **about, "sentences": len(gold),
+                "sentences_sha256": hashlib.sha256("\n".join(gold).encode("utf-8")).hexdigest()},
         "model": {"name": model_name, "files": files, "bytes": sum(f["bytes"] for f in files)},
         "text2tashkeel": text2tashkeel.__version__,
+        "variants": VARIANTS,
         "bootstrap": {"draws": DRAWS, "seed": SEED},
         **summarize(rows),
-        "speed": {"box": os.environ.get("BENCH_BOX", "unnamed"), "cpu": _cpu_model(), "one_cpu": bool(cpus), "onnxruntime_threads": 1, "process_threads": threads, "median_ms": statistics.median(ms) if ms else 0.0,
+        "speed": {"box": box(), "cpu": _cpu_model(), "one_cpu": bool(cpus), "onnxruntime_threads": 1, "process_threads": threads, "median_ms": statistics.median(ms) if ms else 0.0,
                   "p90_ms": float(np.percentile(ms, 90)) if ms else 0.0,
                   "letters_per_second": sum(r[0] for r in rows) / (sum(ms) / 1000) if ms else 0.0},
         "confusion": {k: dict(v.most_common()) for k, v in confusion.items()},
@@ -300,28 +310,84 @@ def run(set_name: str, set_path: str | None, model_name: str, limit: int = 0) ->
     }
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    r = sub.add_parser("run")
-    r.add_argument("--set", required=True, metavar="NAME[=FILE]",
-                   help="a set of benchmarks/sets.py, or a name and a file with one sentence on each line")
-    r.add_argument("--model", required=True)
-    r.add_argument("--out", default=".")
-    r.add_argument("--limit", type=int, default=0, help="score only the first N sentences")
-    c = sub.add_parser("compare")
-    c.add_argument("a")
-    c.add_argument("b")
-    args = ap.parse_args()
-    if args.cmd == "compare":
-        a, b = (json.loads(Path(p).read_text("utf-8")) for p in (args.a, args.b))
-        print(json.dumps(compare(a, b), indent=1, ensure_ascii=False))
-        return
-    name, _, path = args.set.partition("=")
-    result = run(name, path or None, args.model, args.limit)
+TABLE_METRICS = {"der": "strict DER", "der_sukun_free": "sukun-free DER"}
+
+
+def _variant_label(metric: str) -> str:
+    v = VARIANTS[metric]
+    return (f"{metric} %: case ending {'in' if v['case_ending'] else 'out'}, "
+            f"no-mark letters {'in' if v['no_mark_class'] else 'out'}")
+
+
+def read_results(directory: str | Path) -> dict:
+    """(set, model) → the record of each `run` file in *directory*."""
+    out = {}
+    for path in sorted(Path(directory).glob("*__*.json")):
+        record = json.loads(path.read_text("utf-8"))
+        out[record["set"]["name"], record["model"]["name"]] = record
+    return out
+
+
+def _order(names, known) -> list[str]:
+    return [n for n in known if n in names] + sorted(set(names) - set(known))
+
+
+def table(results: dict, fmt: str = "md", metrics=tuple(TABLE_METRICS)) -> str:
+    """The set × model table of *metrics* for the records of `read_results`."""
+    from text2tashkeel._registry import _REGISTRY
+
+    sets = _order({s for s, _ in results}, load_sets().SETS)
+    models = _order({m for _, m in results}, _REGISTRY)
+
+    def cell(record):
+        return record["text2tashkeel"], record["speed"]["box"]
+
+    if fmt == "tsv":
+        head = ["set", "model", "n", "in_rawi_training", *(f"{m} ({_variant_label(m)})" for m in metrics),
+                "text2tashkeel", "box"]
+        lines = ["\t".join(head)]
+        for s in sets:
+            for m in models:
+                if (s, m) in results:
+                    r = results[s, m]
+                    version, where = cell(r)
+                    lines.append("\t".join([s, m, str(r["set"]["sentences"]), r["set"].get("in_rawi_training", ""),
+                                            *(f"{r[k]['value'] * 100:.2f}" for k in metrics), version, where]))
+        return "\n".join(lines) + "\n"
+    keys = sorted({cell(r) for r in results.values()}, key=str)
+    mark = {k: f" [{i}]" for i, k in enumerate(keys, 1)} if len(keys) > 1 else {k: "" for k in keys}
+    blocks = []
+    for metric in metrics:
+        lines = [f"| Set | n | In rawi training | {' | '.join(f'`{m}`' for m in models)} | "
+                 f"Lowest {TABLE_METRICS[metric]} ({_variant_label(metric)}) |",
+                 "| :--- | ---: | :--- | " + "---: | " * len(models) + ":--- |"]
+        for s in sets:
+            row = {m: results[s, m] for m in models if (s, m) in results}
+            ns = {r["set"]["sentences"] for r in row.values()}
+            n = f"{ns.pop():,}" if len(ns) == 1 else "mixed"
+            training = next(iter(row.values()))["set"].get("in_rawi_training", "")
+            values = [f"{row[m][metric]['value'] * 100:.2f}{mark[cell(row[m])]}"
+                      + (f" (n {row[m]['set']['sentences']:,})" if n == "mixed" else "") if m in row else "–"
+                      for m in models]
+            lowest = min(row, key=lambda m: row[m][metric]["value"])
+            lines.append(f"| `{s}` | {n} | {training} | {' | '.join(values)} | `{lowest}` |")
+        blocks.append("\n".join(lines))
+    if len(keys) == 1:
+        notes = ["Each cell: text2tashkeel {}, box `{}`. n is the number of sentences scored.".format(*keys[0])]
+    else:
+        notes = ["The cells differ in version or box. n is the number of sentences scored.", ""] + [
+            f"- [{i}] text2tashkeel {v}, box `{b}`" for i, (v, b) in enumerate(keys, 1)]
+    return "\n\n".join(blocks) + "\n\n" + "\n".join(notes) + "\n"
+
+
+def run_cell(set_arg: str, model: str, out_dir: str, limit: int | None) -> Path:
+    """Score *model* on the set of *set_arg* (`NAME` or `NAME=FILE`) and write its JSON file."""
+    name, _, path = set_arg.partition("=")
+    limit = DEFAULT_LIMIT.get(model, 0) if limit is None else limit
+    result = run(name, path or None, model, limit)
     digest = hashlib.sha256("".join(f["sha256"] for f in result["model"]["files"]).encode()).hexdigest()[:8]
-    part = f"__first{args.limit}" if args.limit > 0 else ""
-    out = Path(args.out) / f"{name}{part}__{args.model}__{result['text2tashkeel']}__{digest}.json"
+    part = f"__first{limit}" if limit > 0 else ""
+    out = Path(out_dir) / f"{name}{part}__{model}__{result['text2tashkeel']}__{digest}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, ensure_ascii=False), "utf-8")
     counts, aligned = result["counts"], result["der_aligned"]
@@ -329,7 +395,46 @@ def main() -> None:
           + ", ".join(f"{m} {result[m]['value']:.2%}" for m in RATES)
           + (f", der on aligned sentences {aligned:.2%}" if aligned is not None else "")
           + f", misaligned {counts['misaligned']} ({counts['misaligned'] / max(result['set']['sentences'], 1):.2%})"
-          f", crashed {counts['crashed']}, median {result['speed']['median_ms']:.1f} ms")
+          f", crashed {counts['crashed']}, median {result['speed']['median_ms']:.1f} ms", flush=True)
+    return out
+
+
+def parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("--set", required=True, nargs="+", metavar="NAME[=FILE]",
+                   help="sets of benchmarks/sets.py, or a name and a file with one sentence on each line; "
+                        "`all` gives each listed set")
+    r.add_argument("--model", required=True, nargs="+", help="model names; `all` gives each registry name")
+    r.add_argument("--out", default=".")
+    r.add_argument("--limit", type=int, default=None,
+                   help=f"score only the first N sentences; 0 scores all (default: 0, {DEFAULT_LIMIT})")
+    c = sub.add_parser("compare")
+    c.add_argument("a")
+    c.add_argument("b")
+    t = sub.add_parser("table")
+    t.add_argument("--results", default=str(Path(__file__).with_name("results")))
+    t.add_argument("--format", choices=("md", "tsv"), default="md")
+    t.add_argument("--metric", nargs="+", choices=tuple(TABLE_METRICS), default=list(TABLE_METRICS))
+    return ap
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parser().parse_args(argv)
+    if args.cmd == "compare":
+        a, b = (json.loads(Path(p).read_text("utf-8")) for p in (args.a, args.b))
+        print(json.dumps(compare(a, b), indent=1, ensure_ascii=False))
+    elif args.cmd == "table":
+        print(table(read_results(args.results), args.format, args.metric), end="")
+    else:
+        from text2tashkeel._registry import _REGISTRY
+
+        sets = list(load_sets().SETS) if args.set == ["all"] else args.set
+        models = list(_REGISTRY) if args.model == ["all"] else args.model
+        for set_arg in sets:
+            for model in models:
+                run_cell(set_arg, model, args.out, args.limit)
 
 
 if __name__ == "__main__":
