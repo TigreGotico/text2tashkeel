@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.0.0a1](https://github.com/TigreGotico/text2tashkeel/tree/5.0.0a1) (2026-12-07)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/4.1.0a3...5.0.0a1)
+
+**Breaking changes:**
+
+- refactor!: the package exposes only its public names [\#95](https://github.com/TigreGotico/text2tashkeel/pull/95) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [4.1.0a3](https://github.com/TigreGotico/text2tashkeel/tree/4.1.0a3) (2026-12-07)
 
 [Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/4.1.0a2...4.1.0a3)
