@@ -1,0 +1,1 @@
+{"set": {"name": "quran-simple", "sentences": 100, "in_rawi_training": "no"}, "model": {"name": "barq"}, "text2tashkeel": "1.3.0a1", "speed": {"box": "homelab-200"}, "der": {"value": 0.0601}, "der_sukun_free": {"value": 0.0377}}

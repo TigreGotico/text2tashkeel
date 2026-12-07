@@ -34,7 +34,7 @@ pip install -e ".[test]"
 pytest -q tests
 ```
 
-`tests/test_docs.py` runs the `# 'value'` examples of the docs and compares each table after a `<!-- results: ... -->` marker with `benchmarks/results/`. After a change to a result file, run `python benchmarks/scoreboard.py` and commit the figures.
+`tests/test_docs.py` runs the `# 'value'` examples of the docs and compares each table after a `<!-- results: ... -->` marker with `benchmarks/results/`: a `suite.py table` marker with the output of that command. After a change to a result file, run `python benchmarks/scoreboard.py` and commit the figures.
 
 ## Pitfalls
 

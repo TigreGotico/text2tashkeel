@@ -14,21 +14,35 @@ This page gives the strict DER of six models on nine regression sets. Each value
 
 Each set is a regression set. "In rawi training" tells if the rawi training corpus holds the set: `yes`, `partly`, or `no`. A score on a set in the training corpus of a model measures memory, not quality. The rawi training corpus holds `ours-test-sample`. The training data of `barq` is not published.
 
-<!-- results: der-by-set -->
+<!-- results: suite.py table -->
 
-| Set | Sentences | In rawi training | `rawi-ensemble` | `rawi-v2-int8` | `rawi-fasih` | `barq` | `bilstm` | `libtashkeel` | Lowest |
+| Set | n | In rawi training | `rawi-ensemble` | `rawi-v2-int8` | `bilstm` | `libtashkeel` | `rawi-fasih` | `barq` | Lowest strict DER (der %: case ending in, no-mark letters in) |
 | :--- | ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| `ours-test-sample` | 10,257 | yes | 2.60 | 2.85 | 2.67 | 3.62 | 6.11 | 8.79 | `rawi-ensemble` |
-| `catt-gt` | 742 | no | 10.39 | 10.71 | 9.57 | 9.56 | 15.15 | 11.64 | `barq` |
-| `wikinews-2024` | 356 | no | 10.54 | 11.20 | 9.39 | 8.91 | 16.50 | 10.94 | `barq` |
-| `wikinews-2024-any-reference` | 356 | no | 9.63 | 10.37 | 8.64 | 8.08 | 16.03 | 10.18 | `barq` |
-| `wikinews-2014` | 393 | partly | 5.22 | 5.73 | 3.69 | 3.50 | 11.39 | 2.11 | `libtashkeel` |
-| `wikinews-2014-clean` | 274 | no | 5.85 | 6.34 | 4.02 | 3.90 | 12.41 | 2.11 | `libtashkeel` |
-| `clartts-test` | 205 | partly | 9.05 | 9.19 | 7.74 | 5.81 | 6.41 | 12.61 | `barq` |
-| `clartts-test-clean` | 66 | no | 9.24 | 9.75 | 7.84 | 6.76 | 5.97 | 12.31 | `bilstm` |
-| `quran-simple` | 6,236 | no | 11.08 | 11.58 | 10.55 | 6.01 | 4.71 | 15.10 | `bilstm` |
+| `catt-gt` | 742 | no | 10.39 | 10.71 | 15.15 | 11.64 | 9.57 | 9.56 | `barq` |
+| `wikinews-2024` | 356 | no | 10.54 | 11.20 | 16.50 | 10.94 | 9.39 | 8.91 | `barq` |
+| `wikinews-2024-any-reference` | 356 | no | 9.63 | 10.37 | 16.03 | 10.18 | 8.64 | 8.08 | `barq` |
+| `quran-simple` | 6,236 | no | 11.08 | 11.58 | 4.71 | 15.10 | 10.55 | 6.01 | `bilstm` |
+| `wikinews-2014` | 393 | partly | 5.22 | 5.73 | 11.39 | 2.11 | 3.69 | 3.50 | `libtashkeel` |
+| `wikinews-2014-clean` | 274 | no | 5.85 | 6.34 | 12.41 | 2.11 | 4.02 | 3.90 | `libtashkeel` |
+| `clartts-test` | 205 | partly | 9.05 | 9.19 | 6.41 | 12.61 | 7.74 | 5.81 | `barq` |
+| `clartts-test-clean` | 66 | no | 9.24 | 9.75 | 5.97 | 12.31 | 7.84 | 6.76 | `bilstm` |
+| `ours-test-sample` | 10,257 | yes | 2.60 | 2.85 | 6.11 | 8.79 | 2.67 | 3.62 | `rawi-ensemble` |
 
-The values are percent. Each file also holds a 95% bootstrap interval for each metric, the sukun-free DER, the WER, the speed and a confusion count of the marks.
+| Set | n | In rawi training | `rawi-ensemble` | `rawi-v2-int8` | `bilstm` | `libtashkeel` | `rawi-fasih` | `barq` | Lowest sukun-free DER (der_sukun_free %: case ending in, no-mark letters in) |
+| :--- | ---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| `catt-gt` | 742 | no | 9.31 | 9.66 | 14.11 | 10.89 | 8.72 | 8.76 | `rawi-fasih` |
+| `wikinews-2024` | 356 | no | 9.97 | 10.64 | 15.56 | 10.60 | 8.94 | 8.82 | `barq` |
+| `wikinews-2024-any-reference` | 356 | no | 9.06 | 9.81 | 15.11 | 9.84 | 8.19 | 8.00 | `barq` |
+| `quran-simple` | 6,236 | no | 7.71 | 8.23 | 2.49 | 12.57 | 7.41 | 3.77 | `bilstm` |
+| `wikinews-2014` | 393 | partly | 4.66 | 5.20 | 10.52 | 2.04 | 3.32 | 3.36 | `libtashkeel` |
+| `wikinews-2014-clean` | 274 | no | 5.18 | 5.71 | 11.33 | 2.04 | 3.58 | 3.73 | `libtashkeel` |
+| `clartts-test` | 205 | partly | 7.28 | 7.45 | 6.08 | 12.39 | 6.50 | 4.91 | `barq` |
+| `clartts-test-clean` | 66 | no | 7.14 | 7.65 | 5.92 | 12.17 | 6.53 | 5.50 | `barq` |
+| `ours-test-sample` | 10,257 | yes | 2.43 | 2.68 | 3.75 | 6.48 | 2.46 | 2.59 | `rawi-ensemble` |
+
+Each cell: text2tashkeel 1.3.0a1, box `homelab-200`. n is the number of sentences scored.
+
+The values are percent. `python benchmarks/suite.py table` prints these two tables from `benchmarks/results/`. A column header names the scoring variant of its metric: [The metrics](14-regression-suite.md#the-metrics) defines each variant. Each file also holds a 95% bootstrap interval for each metric, the sukun-free DER, the WER, the speed and a confusion count of the marks.
 
 ![Strict DER for each regression set and model](images/scoreboard_der.png)
 

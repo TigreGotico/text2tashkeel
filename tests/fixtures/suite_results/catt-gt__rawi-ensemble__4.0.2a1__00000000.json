@@ -1,0 +1,1 @@
+{"set": {"name": "catt-gt", "sentences": 742, "in_rawi_training": "no"}, "model": {"name": "rawi-ensemble"}, "text2tashkeel": "4.0.2a1", "speed": {"box": "laptop"}, "der": {"value": 0.1039}, "der_sukun_free": {"value": 0.0931}}
