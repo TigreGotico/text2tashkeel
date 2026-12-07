@@ -45,7 +45,9 @@ ORTHOGRAPHIC_MARKS = frozenset({
 #: predicted "hamza + fatḥa" onto a madda would yield ⟨آَ⟩, which nobody writes.
 MADDA = "ٓ"
 
-#: Letters of prolongation take no shadda: Wright, Grammar I (1896) §6 and §11 Rem. b, pp. 9, 14.
+#: An alif never geminates, and shadda marks a geminate. Sibawayh, al-Kitāb (ed. Hārūn) IV, idghām:
+#: «لأن الألف لا تدغم في الألف»; Ibn Jinnī, Sirr ṣināʿat al-iʿrāb II: «لأن الألف لا تدغم أبدا»;
+#: Wright, Grammar I §11 Rem. b.
 ALIFS = frozenset({"ا", "آ"})
 SHADDA = "ّ"
 
