@@ -161,6 +161,8 @@ def is_cached(model: str) -> bool:
     """True when every file of *model* is on disk, so it loads with no network. Makes no request."""
     if model not in _REGISTRY:
         raise ValueError(f"unknown model {model!r}; choose from {available_models()}")
+    if model in BUNDLED:
+        return True
     if model in _LOCAL:
         return all(Path(p).exists() for p in _LOCAL[model])
     return all(f is not None and f.cached() for f in _files(model))

@@ -179,3 +179,14 @@ def test_errors_survive_pickle_and_copy(err):
         assert type(clone) is type(err)
         assert str(clone) == str(err)
         assert clone.model_id == err.model_id
+
+
+def test_missing_bundled_file_raises_with_no_request(monkeypatch, tmp_path):
+    def refuse(*a, **k):
+        raise AssertionError("a missing bundled file must not reach the network")
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+    monkeypatch.setattr(_hub, "_MODELS_DIR", tmp_path)
+    _registry._build.cache_clear()
+    with pytest.raises(ModelDownloadError, match="reinstall"):
+        text2tashkeel.Diacritizer("rawi-ensemble").diacritize("كتب")
+    _registry._build.cache_clear()

@@ -73,6 +73,9 @@ def _model_path(file: HubFile) -> str:
     if cached:
         return cached
     repo, remote = file.repo, file.remote or file.name
+    if repo is None:
+        raise _DownloadFailed(file.name, FileNotFoundError(
+            f"{file.name!r} ships in the wheel but is missing from the install; reinstall text2tashkeel"))
     source = f"{remote!r} from https://huggingface.co/{repo}"
     try:
         from huggingface_hub import constants, get_hf_file_metadata, hf_hub_download, hf_hub_url
