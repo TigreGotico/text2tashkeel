@@ -23,6 +23,8 @@ This page is for a person or an agent that changes the code of text2tashkeel.
 | `text2tashkeel/_external.py` | The GPL-3.0 downloads from GitHub (`rawi-fasih`, `barq`) at a pinned commit, with a sha256 check. `BarqBackend.files()` gives the files of `barq`, because the platform and two environment paths select them. |
 | `text2tashkeel/orthography.py` | The constraint decoder: which classes a letter can take. |
 | `text2tashkeel/waqf.py` | `pausal`. |
+| `tools/build_ensemble_v2v3_onnx.py` | Builds the stitched `rawi_ensemble.int8.onnx` from the two int8 members (`--int8 -o`), and checks on `ours-test-sample` that the argmax of `gated_logits` is `gated_cls` (`--reference` compares with an older file). `--sidecar` writes `rawi_ensemble.int8.contract.json`. Needs `onnx`, which no extra installs. |
+| `tools/build_logits_golden.py` | Writes `tests/data/logits_golden.json`, the argmax of each mask mode on 200 inputs. Run it after a change to the stitched file or to `orthography.py`. `tools/loom/parity.py` reads it. |
 | `benchmarks/suite.py`, `benchmarks/sets.py` | The scorer and the listed regression sets. |
 | `benchmarks/results/` | The committed result files that the docs tables read. |
 | `benchmarks/scoreboard.py` | Reads the result files and draws the docs figures. |
