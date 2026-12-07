@@ -10,7 +10,7 @@ import pytest
 from text2tashkeel import (
     ORTHOGRAPHIC_MARKS, Diacritizer, allowed_classes, is_cached, pinned_class, source_marks,
 )
-from text2tashkeel.orthography import VOCALIC_MARKS
+from text2tashkeel.orthography import ALIFS, VOCALIC_MARKS, hamza_folds
 
 ROOT = Path(__file__).parents[1]
 MODELS = ROOT / "text2tashkeel/models"
@@ -23,6 +23,7 @@ def masked_argmax(text, logits, classes, preserve=True, respect=True, restore=Fa
     if not (preserve or respect):
         return [int(i) for i in logits.argmax(-1)]
     bare, marks = source_marks(unicodedata.normalize("NFD", text), str)
+    folds = hamza_folds(classes)
     out = []
     for row, ch, here in zip(logits, bare, marks):
         if not unicodedata.category(ch).startswith("L"):
@@ -32,7 +33,11 @@ def masked_argmax(text, logits, classes, preserve=True, respect=True, restore=Fa
         if pin >= 0:
             out.append(pin)
         elif preserve:
-            allowed = allowed_classes(classes, here, restore)
+            allowed = allowed_classes(classes, here, restore, ch)
+            if not restore and not here & ORTHOGRAPHIC_MARKS:
+                row = row.copy()
+                for h, q in folds:
+                    row[q] = max(row[q], row[h])
             out.append(max(allowed, key=lambda j: (row[j], -j)) if allowed else 0)
         else:
             out.append(int(row.argmax()))
@@ -69,17 +74,54 @@ def _mismatches(model):
     return bad
 
 
-@pytest.mark.parametrize("model", ["rawi-v3-int8", "rawi-v2-int8"])
+@pytest.mark.parametrize("model", ["rawi-ensemble", "rawi-v3-int8", "rawi-v2-int8"])
 def test_the_masked_argmax_of_the_logits_decodes_to_diacritize(model):
     assert _mismatches(model) == 0
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "rawi-ensemble projects its gated_cls decision onto the allowed classes (project_class); "
-    "the masked argmax of gated_logits picks the best allowed class, so a letter with a written "
-    "hamza where the gate says no mark gets a vowel in one and not in the other"))
-def test_the_masked_argmax_of_the_ensemble_logits_decodes_to_diacritize():
-    assert _mismatches("rawi-ensemble") == 0
+def test_rawi_ensemble_decodes_to_the_golden_classes():
+    checked = 0
+    for mode, (preserve, respect, restore) in GOLDEN["modes"].items():
+        backend = Diacritizer("rawi-ensemble", preserve_orthography=preserve, respect_existing=respect,
+                              allow_restoration=restore)._load()
+        for row in GOLDEN["inputs"]:
+            _, got = backend._predict(unicodedata.normalize("NFD", row["text"]))
+            kept = [(int(g), w) for g, w in zip(got if got is not None else [], row["int8"][mode]) if w != -1]
+            assert [g for g, _ in kept] == [w for _, w in kept], (row["text"], mode)
+            checked += len(kept)
+    assert checked == 27780
+
+
+@pytest.mark.parametrize("model", ["rawi-ensemble", "rawi-v3-int8"])
+def test_the_alif_of_anna_takes_no_shadda(model):
+    word = unicodedata.normalize("NFD", Diacritizer(model).diacritize("اني اعلم ان الله").split()[2])
+    assert word[0] == "ا"
+    assert "\u0651" not in word[1:word.index("ن")]
+
+
+@pytest.mark.parametrize("text, index, word", [
+    ("اكرم محمد ابراهيم", 0, "اَكْرَمَ"),
+    ("وكان الا قليلا", 1, "اِلَّا"),
+    ("فان الله غفور", 0, "فَاِنَّ"),
+    ("رواه البخارى في صحيحه", 1, "البُخَارِىُّ"),
+    ("خلق الله ادم الى", 2, "ادَمَ"),
+    ("سبعمية دينار", 0, "سَبْعِمِيَةِ"),
+    ("لكل امري ما نوى", 1, "امْرِيٍ"),
+])
+def test_a_letter_keeps_the_vowel_of_its_hamza_or_madda_class(text, index, word):
+    assert Diacritizer("rawi-ensemble").diacritize(text).split()[index] == word
+
+
+def test_a_hamza_alif_keeps_a_shadda():
+    """سأّل: the written hamza alif takes the shadda that the model gives."""
+    d = Diacritizer("rawi-ensemble")
+    bare, logits, classes = d.logits("سأل")
+    doubled = pinned_class(classes, {"\u064e", "\u0651", "\u0654"})
+    logits = logits.copy()
+    logits[1, doubled] = logits.max() + 1
+    cls = d._load()._constrained_argmax(unicodedata.normalize("NFD", "سأل"), logits)
+    assert int(cls[1]) == doubled
+    assert "\u0651" in d.decode(bare, cls)
 
 
 def test_the_argmax_of_gated_logits_is_gated_cls():
@@ -120,7 +162,7 @@ def test_rawi_fasih_has_no_logits_output():
 def test_the_golden_file_holds_the_argmax_of_each_mask_mode(ref):
     d = Diacritizer("rawi-ensemble")
     backend = d._load()
-    assert len(GOLDEN["inputs"]) == 200
+    assert len(GOLDEN["inputs"]) == 201
     checked = total = 0
     for row in GOLDEN["inputs"]:
         bare, logits, classes = d.logits(row["text"])
@@ -146,6 +188,7 @@ def test_the_sidecar_states_the_file_in_the_wheel():
     assert [o["name"] for o in side["tensors"]["outputs"]] == ["gated_cls", "gated_logits"]
     assert [i["name"] for i in side["tensors"]["inputs"]] == ["input"]
     assert side["input"]["unknown_id"] == backend.unk
+    assert side["constraints"]["no_shadda_letters"] == sorted(map(ord, ALIFS))
     assert side["input"]["char_to_id"] == backend.c2i
     classes = backend.classes
     assert ["".join(map(chr, c["label"])) for c in side["classes"]] == list(classes)
