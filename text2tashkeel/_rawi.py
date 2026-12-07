@@ -13,7 +13,7 @@ import numpy as np
 
 from text2tashkeel import _hub
 from text2tashkeel.orthography import (
-    ALIFS, ORTHOGRAPHIC_MARKS as _ORTHO_MARKS, allowed_classes, pinned_class, project_class, source_marks,
+    ALIFS, ORTHOGRAPHIC_MARKS as _ORTHO_MARKS, allowed_classes, hamza_folds, pinned_class, project_class, source_marks,
 )
 
 
@@ -63,6 +63,7 @@ class _RawiBackend(_RawiVocab):
         self.respect_existing = respect_existing
         self.allow_restoration = allow_restoration
         self._masks = {}
+        self._folds = hamza_folds(self.classes)
 
     def _logits(self, text: str):
         """(bare_chars, logits[T, C]) on the NFD base sequence, before any decision."""
@@ -90,6 +91,7 @@ class _RawiBackend(_RawiVocab):
         classes = self.classes
         mask = np.ones(logits.shape, dtype=bool)
         fixed = {}
+        bare_alifs = []
         for i, (ch, marks) in enumerate(zip(bare, src_marks)):
             if not unicodedata.category(ch).startswith("L"):
                 fixed[i] = 0
@@ -101,6 +103,12 @@ class _RawiBackend(_RawiVocab):
                     continue
             if self.preserve_orthography:
                 mask[i] = self._allowed(classes, marks, ch)
+                if ch == "ا" and not self.allow_restoration and not marks & _ORTHO_MARKS:
+                    bare_alifs.append(i)
+        if bare_alifs:
+            logits = logits.copy()
+            for h, p in self._folds:
+                logits[bare_alifs, p] = np.maximum(logits[bare_alifs, p], logits[bare_alifs, h])
         # argmax takes the first maximum, so a tie goes to the lowest allowed id.
         masked = np.where(mask, logits, -np.inf)
         out = masked.argmax(-1)

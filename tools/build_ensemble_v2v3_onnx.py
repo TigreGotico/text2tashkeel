@@ -229,6 +229,9 @@ def contract(onnx_path: str) -> dict:
                 "preserve_orthography: else the argmax over the classes in allowed[restoration]"
                 "[orthographic subset of the mark set], without the classes that hold shadda "
                 "(U+0651) when the character is in no_shadda_letters; the first maximum wins (lowest id)",
+                "on U+0627 with no orthographic mark and restoration false, before that argmax: each "
+                "class with hamza above or below gives its logit to the class with the same other "
+                "marks, which takes max(own logit, hamza class logit)",
                 "else the argmax over all classes",
                 "with preserve_orthography and respect_existing both off: the argmax over all "
                 "classes on each character, letter or not",

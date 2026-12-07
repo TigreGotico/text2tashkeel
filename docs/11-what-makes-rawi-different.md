@@ -91,7 +91,7 @@ letter people never bother to write. rawi is Tool B.
 ```
 Input (bare, no hamza):               اكرم محمد ابراهيم
 rawi with allow_restoration=True:     أَكْرَمَ مُحَمَّدٌ إبْرَاهِيمَ      ← hamzas restored (أ, إ)
-rawi, default:                        اُكْرَمَ مُحَمَّدٌ اِبْرَاهِيمَ      ← marks added, the letters stay
+rawi, default:                        اَكْرَمَ مُحَمَّدٌ ابْرَاهِيمَ      ← marks added, the letters stay
 ```
 
 The default call keeps the letters of the input. Pass

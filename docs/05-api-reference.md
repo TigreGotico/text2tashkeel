@@ -51,7 +51,7 @@ The onnxruntime session loads on the first call. A constraint flag that is not `
 
 ```python
 from text2tashkeel import Diacritizer
-Diacritizer().diacritize("اكرم محمد ابراهيم")                          # 'اُكْرَمَ مُحَمَّدٌ اِبْرَاهِيمَ'
+Diacritizer().diacritize("اكرم محمد ابراهيم")                          # 'اَكْرَمَ مُحَمَّدٌ ابْرَاهِيمَ'
 Diacritizer(allow_restoration=True).diacritize("اكرم محمد ابراهيم")  # 'أَكْرَمَ مُحَمَّدٌ إبْرَاهِيمَ'
 ```
 
@@ -75,7 +75,7 @@ The masked argmax gives the class of each character:
 
 1. A character that is not a letter (category L*) gets class 0.
 2. When the source marks of the character have a mark that is not in `ORTHOGRAPHIC_MARKS`, and `pinned_class(classes, marks)` is not `-1`, the class is that pinned class.
-3. Else the argmax over `allowed_classes(classes, marks, allow_restoration, letter)`. A letter in `text2tashkeel.orthography.ALIFS` (ا, ى, آ) takes no class with a shadda (U+0651). On a tie, the lowest id wins. An empty list gives class 0.
+3. Else the argmax over `allowed_classes(classes, marks, allow_restoration, letter)`. A letter in `text2tashkeel.orthography.ALIFS` (ا, آ) takes no class with a shadda (U+0651). On a bare ا (no orthographic mark, `allow_restoration` false), each class with a hamza above or below gives its logit to the class with the same other marks first: that class takes the maximum of the two logits (`hamza_folds`). The hamza is spelling that the input does not have, so the vowel of the model stays. On a tie, the lowest id wins. An empty list gives class 0.
 
 The marks are the set of Mn code points on the same character after NFD (`source_marks`). The mask reads nothing else. A consumer removes the marks by category Mn with its own Unicode tables. The sidecar lists the Mn ranges of one Unicode version for information only. The Arabic marks that the model labels (U+064B to U+0655, U+0670) are Mn in each Unicode version. With the default flags, `.decode(bare, masked argmax)` is equal to `.diacritize(text)` for `rawi-ensemble`, `rawi-v3-int8`, `rawi-v2` and `rawi-v2-int8`. `rawi-fasih` has no `gated_logits`, so its `.diacritize` applies `project_class` to the `gated_cls` decision.
 
@@ -115,6 +115,8 @@ These names restrict the class that a letter takes to the marks that the input a
 - `allowed_classes(classes, marks_here, allow_restoration=False, letter="") -> list[int]`: the ids that a letter with the source marks *marks_here* may take. A letter with an orthographic mark takes only the classes with exactly that set; a madda takes only the class with the madda alone. A letter with none takes the classes with none, or every class when `allow_restoration` is true. When *letter* is in `ALIFS`, no class with a shadda is allowed.
 - `pinned_class(classes, marks_here) -> int`: the id of the shortest class that spells the set *marks_here* exactly, or `-1` when no class does. Use it where the input has vowel marks already.
 - `project_class(classes, predicted, marks_here, allow_restoration=False) -> int`: for a model that gives one class id and no logits. It keeps the vowel marks of class *predicted* and replaces its orthographic marks with the source marks. When no class spells the result, it takes the nearest allowed class.
+
+`text2tashkeel.orthography.hamza_folds(classes) -> list[tuple[int, int]]`, outside the package root, gives the pairs (class with a hamza above or below, class with the same other marks and no hamza). The masked argmax uses them on a bare ا.
 
 ```python
 import unicodedata

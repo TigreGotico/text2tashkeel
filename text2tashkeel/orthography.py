@@ -28,6 +28,7 @@ __all__ = [
     "project_class",
     "MADDA",
     "ALIFS",
+    "hamza_folds",
 ]
 
 #: Marks that are part of the SPELLING: written, never omitted, never restored.
@@ -45,7 +46,7 @@ ORTHOGRAPHIC_MARKS = frozenset({
 MADDA = "ٓ"
 
 #: Letters of prolongation take no shadda: Wright, Grammar I (1896) §6 and §11 Rem. b, pp. 9, 14.
-ALIFS = frozenset({"ا", "ى", "آ"})
+ALIFS = frozenset({"ا", "آ"})
 SHADDA = "ّ"
 
 #: Marks the writing OMITS: what the reader supplies, and what a diacritizer is for.
@@ -110,6 +111,23 @@ def allowed_classes(
     if letter in ALIFS:
         return [i for i in allowed if SHADDA not in classes[i]]
     return allowed
+
+
+def hamza_folds(classes: Sequence[str]) -> List[Tuple[int, int]]:
+    """``(hamza class, plain class)`` pairs: the class with a hamza above or below,
+    and the class with the same other marks and no hamza.
+
+    On a bare alif with restoration off the mask removes the hamza classes, and the
+    plain class takes ``max(own logit, hamza class logit)``: the model's vowel stays.
+    """
+    hamzas = {"ٔ", "ٕ"}
+    folds = []
+    for i, c in enumerate(classes):
+        if hamzas & set(c):
+            plain = pinned_class(classes, set(c) - hamzas)
+            if plain >= 0:
+                folds.append((i, plain))
+    return folds
 
 
 def pinned_class(classes: Sequence[str], marks_here: Set[str]) -> int:

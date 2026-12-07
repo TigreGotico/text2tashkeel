@@ -10,7 +10,7 @@ import pytest
 from text2tashkeel import (
     ORTHOGRAPHIC_MARKS, Diacritizer, allowed_classes, is_cached, pinned_class, source_marks,
 )
-from text2tashkeel.orthography import ALIFS, VOCALIC_MARKS
+from text2tashkeel.orthography import ALIFS, VOCALIC_MARKS, hamza_folds
 
 ROOT = Path(__file__).parents[1]
 MODELS = ROOT / "text2tashkeel/models"
@@ -23,6 +23,7 @@ def masked_argmax(text, logits, classes, preserve=True, respect=True, restore=Fa
     if not (preserve or respect):
         return [int(i) for i in logits.argmax(-1)]
     bare, marks = source_marks(unicodedata.normalize("NFD", text), str)
+    folds = hamza_folds(classes)
     out = []
     for row, ch, here in zip(logits, bare, marks):
         if not unicodedata.category(ch).startswith("L"):
@@ -33,6 +34,10 @@ def masked_argmax(text, logits, classes, preserve=True, respect=True, restore=Fa
             out.append(pin)
         elif preserve:
             allowed = allowed_classes(classes, here, restore, ch)
+            if ch == "ا" and not restore and not here & ORTHOGRAPHIC_MARKS:
+                row = row.copy()
+                for h, q in folds:
+                    row[q] = max(row[q], row[h])
             out.append(max(allowed, key=lambda j: (row[j], -j)) if allowed else 0)
         else:
             out.append(int(row.argmax()))
@@ -84,7 +89,7 @@ def test_rawi_ensemble_decodes_to_the_golden_classes():
             kept = [(int(g), w) for g, w in zip(got if got is not None else [], row["int8"][mode]) if w != -1]
             assert [g for g, _ in kept] == [w for _, w in kept], (row["text"], mode)
             checked += len(kept)
-    assert checked == 27781
+    assert checked == 27780
 
 
 @pytest.mark.parametrize("model", ["rawi-ensemble", "rawi-v3-int8"])
@@ -92,6 +97,16 @@ def test_the_alif_of_anna_takes_no_shadda(model):
     word = unicodedata.normalize("NFD", Diacritizer(model).diacritize("اني اعلم ان الله").split()[2])
     assert word[0] == "ا"
     assert "\u0651" not in word[1:word.index("ن")]
+
+
+@pytest.mark.parametrize("text, index, word", [
+    ("اكرم محمد ابراهيم", 0, "اَكْرَمَ"),
+    ("وكان الا قليلا", 1, "اِلَّا"),
+    ("فان الله غفور", 0, "فَاِنَّ"),
+    ("رواه البخارى في صحيحه", 1, "البُخَارِىُّ"),
+])
+def test_a_bare_alif_keeps_the_vowel_of_its_hamza_class(text, index, word):
+    assert Diacritizer("rawi-ensemble").diacritize(text).split()[index] == word
 
 
 def test_the_argmax_of_gated_logits_is_gated_cls():
