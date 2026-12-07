@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.1.0a1](https://github.com/TigreGotico/text2tashkeel/tree/6.1.0a1) (2026-12-07)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/6.0.0a1...6.1.0a1)
+
+**Merged pull requests:**
+
+- feat: Diacritizer\(threads=\) for a deterministic session [\#102](https://github.com/TigreGotico/text2tashkeel/pull/102) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [6.0.0a1](https://github.com/TigreGotico/text2tashkeel/tree/6.0.0a1) (2026-12-07)
 
 [Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/5.2.0a1...6.0.0a1)
