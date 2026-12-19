@@ -43,6 +43,19 @@ _WORD = re.compile(r"[ء-ٰٟٱ-ۓ]+")
 _TRAILING_MARKS = re.compile(r"[ً-ْٰ]+$")
 
 
+def _fatha_on_last_consonant(stem: str) -> str:
+    """Give the last letter of *stem* a fatḥa, keeping its shadda.
+
+    The fatḥa goes before the shadda, the canonical (NFC) order, which is the
+    order the other spelling (حَقًّا → حَقَّا) already gives.
+    """
+    marks = _TRAILING_MARKS.search(stem)
+    if not marks:
+        return stem + FATHA
+    kept = SHADDA if SHADDA in marks.group() else ""
+    return stem[: marks.start()] + FATHA + kept
+
+
 def _pausal_word(word: str) -> str:
     """Apply the pausal rules to one word.
 
@@ -59,9 +72,15 @@ def _pausal_word(word: str) -> str:
         # Tāʾ marbūṭa drops tanwīn fatḥ too: Wright II §226, p. 369.
         if word.endswith("ة" + TANWIN_FATH):
             return word[:-1]
+        # The tanwīn is often written on the carrier itself (كِتَاباً, هُدىً)
+        # rather than on the consonant before it (كِتَابًا, هُدًى). Both
+        # spellings have one pausal form: the fatḥa belongs to the consonant
+        # and the carrier stays as the long ā (كِتَابَا, هُدَى).
+        if len(word) > 2 and word[-2:] in ("ا" + TANWIN_FATH, "ى" + TANWIN_FATH):
+            return _fatha_on_last_consonant(word[:-2]) + word[-2]
         # Tanwīn fatḥ becomes a long ā: Ghalāyīnī vol. 2 p. 126. With no
         # carrier alif (سَمَاءً), the alif is written so the ā is read.
-        if word.endswith(TANWIN_FATH) and word[-2:-1] not in ("ا", "ى"):
+        if word.endswith(TANWIN_FATH):
             return word[:-1] + FATHA + "ا"
         return word.replace(TANWIN_FATH, FATHA)
 

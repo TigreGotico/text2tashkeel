@@ -42,6 +42,28 @@ def test_tanwin_fath_reads_long_a(marked, spoken):
     assert pausal(marked) == spoken
 
 
+# The tanwīn is just as often typed on the carrier as on the consonant before
+# it (Arabic keyboards put it after the alif: جداً، شكراً). Both spellings
+# of a word have the same pausal form, with the fatḥa on the consonant.
+@pytest.mark.parametrize("on_carrier,on_consonant,spoken", [
+    ("كِتَاباً", "كِتَابًا", "كِتَابَا"),
+    ("أَيْضاً", "أَيْضًا", "أَيْضَا"),
+    ("شَيْئاً", "شَيْئًا", "شَيْئَا"),
+    ("جُزْءاً", "جُزْءًا", "جُزْءَا"),
+    ("حَقّاً", "حَقًّا", "حَقَّا"),
+    ("هُدىً", "هُدًى", "هُدَى"),
+    ("فَتىً", "فَتًى", "فَتَى"),
+    ("مُسْتَشْفىً", "مُسْتَشْفًى", "مُسْتَشْفَى"),
+])
+def test_tanwin_fath_on_the_carrier(on_carrier, on_consonant, spoken):
+    assert pausal(on_carrier) == spoken
+    assert pausal(on_consonant) == spoken
+
+
+def test_tanwin_fath_on_the_carrier_phrase_final():
+    assert pausal("قَرَأْتُ كِتَاباً مُفِيداً.", phrase_final_only=True) == "قَرَأْتُ كِتَاباً مُفِيدَا."
+
+
 # The module drops the vowel and writes no sukūn in its place.
 @pytest.mark.parametrize("marked,spoken,source", [
     # Ghalāyīnī vol. 2 p. 134: «قلت هُو وهي بإسكان الواو والياء»;
