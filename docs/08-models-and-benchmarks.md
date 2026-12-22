@@ -1,14 +1,45 @@
 # 8. Models and benchmarks
 
 <!-- agent-hint:
-covers: the 11 registry names, the stitched default rawi-ensemble, the summary scores, known limits
-source: text2tashkeel/_registry.py, text2tashkeel/_rawi.py, benchmarks/results/, benchmarks/scoreboard.py
-generated: no; the tables after a results marker must equal benchmarks/results/ (tests/test_docs.py)
-verify: pytest -q tests/test_docs.py
+covers: the supported languages, the 11 registry names, the stitched default rawi-ensemble, the summary scores, known limits
+source: pyproject.toml, text2tashkeel/_registry.py, text2tashkeel/_rawi.py, benchmarks/results/, benchmarks/scoreboard.py
+generated: the language table, by docs/language_table.py; the tables after a results marker must equal benchmarks/results/ (tests/test_docs.py)
+verify: python docs/language_table.py --check && pytest -q tests/test_docs.py
 see: 10-benchmark-report.md, 14-regression-suite.md, 05-api-reference.md
 -->
 
-text2tashkeel has one API over eleven diacritization models. This page tells what each model is, how the default model works, and what the scores show.
+text2tashkeel has one API over eleven diacritization models. This page tells which languages the models support, what each model is, how the default model works, and what the scores show.
+
+## Languages
+
+The models support Arabic only. The rawi models target Modern Standard Arabic and Classical Arabic, not the spoken dialects.
+
+<!-- table: docs/language_table.py -->
+
+| Tag | Language | Default model | Other models |
+| :--- | :--- | :--- | :--- |
+| `pt-PT` | Portuguese (Portugal) | not supported |  |
+| `pt-BR` | Portuguese (Brazil) | not supported |  |
+| `es-CO` | Spanish (Colombia) | not supported |  |
+| `fr-FR` | French | not supported |  |
+| `it-IT` | Italian | not supported |  |
+| `de-DE` | German | not supported |  |
+| `nl-NL` | Dutch | not supported |  |
+| `da-DK` | Danish | not supported |  |
+| `kab` | Kabyle | not supported |  |
+| `hi-IN` | Hindi | not supported |  |
+| `bn-IN` | Bengali (India) | not supported |  |
+| `mwr` | Marwari | not supported |  |
+| `ar` | Arabic | `rawi-ensemble` | `rawi-v2`, `rawi-v2-int8`, `rawi-v3-int8`, `bilstm`, `libtashkeel`, `shakkala-int8`, `catt-int8`, `catt-ed-int8`, `rawi-fasih`, `barq` |
+
+`docs/language_table.py` writes this table from the `Natural Language` classifiers of `pyproject.toml` and from `available_models()`.
+
+`Diacritizer` has no language argument, and text in a language that is not supported raises no error. Send only Arabic text to a model. The default model keeps each letter of the other language, but it can write an Arabic mark on one ([known limits](#85-known-limits)):
+
+```python
+from text2tashkeel import Diacritizer
+Diacritizer().diacritize("Olá, mundo!")   # 'Olá, mundo!'
+```
 
 ## 8.1 The models
 
@@ -107,8 +138,8 @@ A large gap between the two values shows a model that writes the sukun where the
 ## 8.5 Known limits
 
 - The rawi models remove Quranic marks, the maddah and a mark at the start of the input ([#56](https://github.com/TigreGotico/text2tashkeel/issues/56)).
-- `rawi-ensemble` and `rawi-fasih` keep each hamza that the input spells. When no class spells the predicted vowel with that hamza, the letter gets the nearest allowed class, and the vowel can change ([#58](https://github.com/TigreGotico/text2tashkeel/issues/58)).
-- A short sentence can get no marks ([#60](https://github.com/TigreGotico/text2tashkeel/issues/60)).
+- `rawi-fasih` keeps each hamza that the input spells. When no class spells the predicted vowel with that hamza, the letter gets the nearest allowed class, and the vowel can change.
+- In text that mixes Arabic with another language, `rawi-ensemble`, `rawi-v2` and `rawi-v2-int8` can write an Arabic mark on a letter that is not Arabic ([#107](https://github.com/TigreGotico/text2tashkeel/issues/107)). `libtashkeel` can write a fatha on a space in text with no Arabic letter ([#108](https://github.com/TigreGotico/text2tashkeel/issues/108)).
 - A model in `UNCONSTRAINED` can change the letters of the input in the default call.
 
 ---
