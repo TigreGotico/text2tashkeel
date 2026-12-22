@@ -4,7 +4,7 @@
 covers: every public name of text2tashkeel (__all__), the Diacritizer flags, logits and decode, register_model arch values, the CLI flags
 source: text2tashkeel/__init__.py, text2tashkeel/orthography.py, text2tashkeel/_registry.py, text2tashkeel/waqf.py, text2tashkeel/__main__.py
 generated: no; the `# 'value'` comments of the python blocks run in tests/test_docs.py
-verify: pytest -q tests/test_docs.py; python -m text2tashkeel --help
+verify: python -c 'import re, text2tashkeel as tt; from text2tashkeel.__main__ import main; import subprocess, sys; t=open("docs/05-api-reference.md", encoding="utf-8").read().split("\n-" + "->\n", 1)[1]; miss=[n for n in tt.__all__ if n != "__version__" and not re.search(r"\b%s\b" % n, t)]; assert not miss, miss; assert all(hasattr(tt, n) for n in re.findall(r"^## `(\w+)", t, re.M)) and all(hasattr(tt.Diacritizer, n) for n in re.findall(r"^### `\.(\w+)", t, re.M)); h=subprocess.run([sys.executable, "-m", "text2tashkeel", "--help"], capture_output=True, text=True).stdout; f=lambda s: set(re.findall(r"(?<![\w-])--[a-z]+", s)); assert f(t.split("\n## CLI",1)[1]) == f(h), f(h)' && pytest -q tests/test_docs.py
 see: 04-inference-pipeline.md, 08-models-and-benchmarks.md, 12-install-models-cli.md
 -->
 

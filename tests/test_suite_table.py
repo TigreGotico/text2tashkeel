@@ -61,7 +61,7 @@ def test_mixed_cells_carry_a_marker_and_a_note():
         "\n"
         "The cells differ in version or box. n is the number of sentences scored.\n"
         "\n"
-        "- [1] text2tashkeel 1.3.0a1, box `homelab-200`\n"
+        "- [1] text2tashkeel 1.3.0a1, box `server`\n"
         "- [2] text2tashkeel 4.0.2a1, box `laptop`\n")
 
 
@@ -84,7 +84,7 @@ def test_tsv_has_one_line_for_each_cell():
     assert lines[1:] == ["catt-gt\trawi-ensemble\t742\tno\t10.39\t9.31\t4.0.2a1\tlaptop",
                          "catt-gt\tbarq\t742\tno\t9.56\t8.76\t4.0.2a1\tlaptop",
                          "quran-simple\trawi-ensemble\t6236\tno\t11.08\t7.71\t4.0.2a1\tlaptop",
-                         "quran-simple\tbarq\t100\tno\t6.01\t3.77\t1.3.0a1\thomelab-200"]
+                         "quran-simple\tbarq\t100\tno\t6.01\t3.77\t1.3.0a1\tserver"]
 
 
 def test_model_files_come_from_the_registry():

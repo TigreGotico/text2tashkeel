@@ -4,7 +4,7 @@
 covers: what text2tashkeel is, and a link to each docs page
 source: text2tashkeel/__init__.py, docs/
 generated: no
-verify: python3 check_docs_standard.py --root . (OpenVoiceOS/gh-automations); pytest -q tests/test_docs.py
+verify: python -c 'import re, glob; t=open("docs/index.md", encoding="utf-8").read().split("\n-" + "->\n", 1)[1]; bad=set(glob.glob("*.md", root_dir="docs")) - {"index.md"} - set(re.findall(r"\]\(([\w.-]+\.md)", t)); assert not bad, bad' && pytest -q tests/test_docs.py
 see: agents.md, 05-api-reference.md
 -->
 

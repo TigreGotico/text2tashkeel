@@ -156,7 +156,7 @@ training corpus, `barq` and `rawi-fasih` have a lower strict DER than
 
 | | Label set | Architecture | Property |
 |---|---|---|---|
-| rawi | NFD, 75 classes, restores hamza and dagger alef | BiLSTM; rawi-v3 adds a second head | wider task, where and which split, INT8 with no measurable loss |
+| rawi | NFD, 75 classes, restores hamza and dagger alef | BiLSTM; rawi-v3 adds a second head | wider task, where and which split, INT8 with a small loss |
 | `bilstm` | 15 classes | BiLSTM with Bahdanau attention | attention; INT8 loses accuracy |
 | `libtashkeel` | 15 targets | character and hint encoder | takes partial marks as hints |
 | CATT | standard tashkeel | character transformer (encoder-only or encoder-decoder) with character-BERT pretraining | larger and slower |

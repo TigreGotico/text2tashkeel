@@ -4,7 +4,7 @@
 covers: strict DER of six models on nine regression sets, the training note of each set, the CATT corpus overlap
 source: benchmarks/results/*.json (suite.py run files, text2tashkeel 1.3.0a1), benchmarks/catt_overlap.json
 generated: no; the table after the results marker must equal the result files (tests/test_docs.py); the figures come from benchmarks/scoreboard.py and benchmarks/catt_overlap.py
-verify: pytest -q tests/test_docs.py; python benchmarks/scoreboard.py
+verify: pytest -q tests/test_docs.py
 see: 14-regression-suite.md, 08-models-and-benchmarks.md
 -->
 
@@ -40,7 +40,7 @@ Each set is a regression set. "In rawi training" tells if the rawi training corp
 | `clartts-test-clean` | 66 | no | 7.14 | 7.65 | 5.92 | 12.17 | 6.53 | 5.50 | `barq` |
 | `ours-test-sample` | 10,257 | yes | 2.43 | 2.68 | 3.75 | 6.48 | 2.46 | 2.59 | `rawi-ensemble` |
 
-Each cell: text2tashkeel 1.3.0a1, box `homelab-200`. n is the number of sentences scored.
+Each cell: text2tashkeel 1.3.0a1, box `server`. n is the number of sentences scored.
 
 The values are percent. `python benchmarks/suite.py table` prints these two tables from `benchmarks/results/`. A column header names the scoring variant of its metric: [The metrics](14-regression-suite.md#the-metrics) defines each variant. Each file also holds a 95% bootstrap interval for each metric, the sukun-free DER, the WER, the speed and a confusion count of the marks.
 

@@ -97,7 +97,7 @@ Each metric has a `value` and a `ci95`: the 2.5 and 97.5 percentiles of 1,000 bo
 | `text2tashkeel` | The package version. |
 | `counts` | The totals of each column. |
 | `variants` | For each metric, `case_ending`, `no_mark_class` and `sukun_equals_no_mark`. |
-| `speed` | The box label from the environment variable `BENCH_BOX` (else the host name) and the CPU model, `onnxruntime_threads`, the number of threads in the process (`process_threads`), then the median and 90th percentile of the time for one sentence in milliseconds, and letters for each second. |
+| `speed` | The box label from the environment variable `BENCH_BOX` (else the host name; set `BENCH_BOX` before you commit a result file) and the CPU model, `onnxruntime_threads`, the number of threads in the process (`process_threads`), then the median and 90th percentile of the time for one sentence in milliseconds, and letters for each second. |
 | `confusion` | For each letter of an aligned sentence, one count under `gold marks > predicted marks`, for example `none > sukun`. `all` holds each letter. `alef_before_lam` holds the bare alef at the start of a word before a lam, where sets differ on the fatha of the article. |
 | `columns`, `sentences` | The counts of each sentence, for a paired comparison. |
 
