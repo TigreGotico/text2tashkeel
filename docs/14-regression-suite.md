@@ -116,7 +116,7 @@ The tables of [Models and benchmarks](08-models-and-benchmarks.md) and of the [b
 This command scores each registry name on each listed set, with one thread, at the lowest priority:
 
 ```bash
-OMP_NUM_THREADS=1 BENCH_BOX=laptop CAP_TIME=86400 nice -n 19 ~/AgentWorkspaces/tools/cap python benchmarks/suite.py run --set all --model all --out benchmarks/results/
+OMP_NUM_THREADS=1 BENCH_BOX=laptop nice -n 19 python benchmarks/suite.py run --set all --model all --out benchmarks/results/
 ```
 
 The scorer sets one onnxruntime thread for each model and keeps the main thread on one CPU. `catt-ed-int8` scores the first 100 sentences of each set.

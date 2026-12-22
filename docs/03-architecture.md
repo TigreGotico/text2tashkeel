@@ -97,8 +97,8 @@ Two refinements apply:
 Hidden state is 256 per direction, concatenated to 512. Shape: `(seq, 128) →
 (seq, 512)`. After this step, each letter's vector summarizes the sentence
 as read from both ends. rawi uses no attention. The recurrent context is the
-whole encoder. This is also why it quantizes to INT8 losslessly; see
-[§8.4](08-models-and-benchmarks.md#quantization-is-architecture-dependent).
+whole encoder. INT8 changes its scores very little; see
+[§4.4](04-inference-pipeline.md#44-int8).
 
 ## 3.5 Classifier: scoring the marks
 
@@ -131,7 +131,7 @@ return nfc(out)
 There is exactly one prediction per base character, so step 4 can never
 drift.
 
-## 3.7 The other models {#37-the-other-models}
+## 3.7 The other models
 
 Same overall shape, different details:
 
@@ -151,7 +151,7 @@ Same overall shape, different details:
   15-class scheme (`_BILSTM_ID2LABEL`), about 4.48 million parameters, and
   an `input_ids → logits` ONNX signature. Its attention is computed with no
   padding mask, one reason every model here runs one sentence per call
-  ([§4.3](04-inference-pipeline.md#batching)).
+  ([§4.3](04-inference-pipeline.md#43-batching-read-this-before-you-try-to-speed-it-up)).
 - `libtashkeel` (Musharraf Omer) is a char-plus-hint encoder with a length
   input and a 15-target scheme. This library runs its pure-prediction path,
   with no hints and no taskeen.

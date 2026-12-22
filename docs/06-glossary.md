@@ -112,12 +112,12 @@ on CPU, or on GPU with the right provider.
 of 32-bit floats to shrink the model by about 4 times. Whether it costs
 accuracy is architecture-dependent: lossless for the attention-free rawi
 models, so the default ships as INT8, but lossy for `bilstm`'s attention
-(see [§4.4](04-inference-pipeline.md#int8)).
+(see [§4.4](04-inference-pipeline.md#44-int8)).
 
 **Padding / `<PAD>`**: filler tokens used to make sequences equal length
 for batching. These are harmful here, because the encoders are unmasked
 (the bidirectional LSTM, and `bilstm`'s attention). See
-[batching](04-inference-pipeline.md#batching).
+[batching](04-inference-pipeline.md#43-batching-read-this-before-you-try-to-speed-it-up).
 
 **DER (Diacritic Error Rate)**: fraction of base characters given the
 wrong mark. Lower is better.

@@ -94,7 +94,7 @@ decisions:  [?]  [?]  [?]      ← exactly one per letter, by construction
 ## 2.5 What "good" looks like: the metrics
 
 Two numbers, both "lower is better," measure quality. They are defined
-precisely in [the inference page](04-inference-pipeline.md#metrics) and
+precisely in [the inference page](04-inference-pipeline.md#45-metrics) and
 implemented in [`benchmarks/suite.py`](../benchmarks/suite.py):
 
 - DER, Diacritic Error Rate. Of all the base characters, what fraction got

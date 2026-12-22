@@ -102,12 +102,12 @@ and so on, stacked on the same letter.
 Example: مُحَمَّد ("Muhammad"). The middle letter م (m) carries shadda plus
 fatha, which is why the name has a doubled "mm": mu-ḥam-mad.
 
-This is why the model (described on the next pages) uses 15 categories
+This is why `bilstm` and `libtashkeel` use 15 categories
 instead of 8: the 8 single marks, plus the 6 common shadda-plus-vowel
 combinations, plus one category for "no mark at all." Treating "shadda plus
 fatha" as a single decision matches how the marks actually attach to a
-letter. The full list is in the
-[architecture page](03-architecture.md#the-15-classes).
+letter. The rawi models use 75 classes, which also hold the hamza and the dagger alef. See the
+[architecture page](03-architecture.md#35-classifier-scoring-the-marks).
 
 ## 1.5 What "diacritization" means, precisely
 

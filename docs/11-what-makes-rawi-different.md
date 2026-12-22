@@ -145,7 +145,7 @@ diacritizer runs before the speech synthesizer:
   strict DER of `rawi-v2-int8` is within 0.05 points of `rawi-v2`, the only
   model with both forms in the registry.
   The attention layers of `bilstm` lose accuracy under INT8
-  ([§4.4](04-inference-pipeline.md#int8)).
+  ([§4.4](04-inference-pipeline.md#44-int8)).
 - onnxruntime only, no torch, in the wheel: it works offline.
 
 The small network has a cost. On each regression set outside the rawi
