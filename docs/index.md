@@ -32,7 +32,7 @@ The pages do not need Arabic knowledge. Each Arabic example has a romanization a
 | 5 | [API reference](05-api-reference.md) | Each public name, the `Diacritizer` flags, `register_model` and the CLI. |
 | 6 | [Glossary](06-glossary.md) | The Arabic and machine-learning terms of these pages. |
 | 7 | [Credits and license](07-credits-and-license.md) | The source, author and licence of each model. |
-| 8 | [Models and benchmarks](08-models-and-benchmarks.md) | The 11 models, how the default `rawi-ensemble` works, the summary scores and the known limits. |
+| 8 | [Models and benchmarks](08-models-and-benchmarks.md) | The supported languages, the 11 models, how the default `rawi-ensemble` works, the summary scores and the known limits. |
 | 10 | [Benchmark report](10-benchmark-report.md) | Strict DER of six models on nine regression sets. |
 | 11 | [What makes rawi different](11-what-makes-rawi-different.md) | The 75-class label set that restores the hamza and the dagger alef, and the where and which split. |
 | 12 | [Install, models and CLI](12-install-models-cli.md) | Install options, downloads, the third-party models and the command line. |

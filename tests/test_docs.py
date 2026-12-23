@@ -52,7 +52,8 @@ def test_example_prints_its_comment(page, blocks):
         exec(compile("\n".join(lines), page, "exec"), namespace)  # noqa: S102 - runs the docs examples
 
 
-sys.path.insert(0, str(ROOT / "benchmarks"))
+sys.path[:0] = [str(ROOT / "benchmarks"), str(ROOT / "docs")]
+import language_table  # noqa: E402
 import scoreboard  # noqa: E402
 import suite  # noqa: E402
 
@@ -126,3 +127,14 @@ def test_cold_start_table_comes_from_its_file():
                f"and onnxruntime {machine['onnxruntime']}" in text, f"{page}: machine"
         assert f"median of {data['runs_per_model']} processes" in text, f"{page}: runs"
     assert checked == len(by_model)
+
+
+def test_language_table_is_the_script_output():
+    page = language_table.PAGE.read_text(encoding="utf-8")
+    assert language_table.BLOCK.findall(page) == [language_table.table()], "run python docs/language_table.py"
+
+
+def test_language_table_starts_with_the_leaders_and_supports_arabic_only():
+    rows = [[c.strip(" `") for c in line.split("|")[1:-1]] for line in language_table.table().splitlines()[2:]]
+    assert [r[0] for r in rows] == [*language_table.LEADERS, "ar"]
+    assert [r[0] for r in rows if r[2] != "not supported"] == ["ar"]
