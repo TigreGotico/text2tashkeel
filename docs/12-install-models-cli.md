@@ -4,7 +4,7 @@
 covers: install options, model downloads, the third-party models, the CLI
 source: pyproject.toml, text2tashkeel/_hub.py, text2tashkeel/_external.py, text2tashkeel/__main__.py
 generated: no
-verify: pytest -q tests/test_docs.py
+verify: python -c 'import re, subprocess; from text2tashkeel import BUNDLED, EXTERNAL, available_models; t=open("docs/12-install-models-cli.md", encoding="utf-8").read().split("\n-" + "->\n", 1)[1]; names=lambda s: set(re.findall(r"`([a-z0-9-]+)`", s)); assert names(re.search(r"The wheel holds three models:(.*?)\. ", t, re.S)[1]) == BUNDLED and len(BUNDLED) == 3; assert names(re.search(r"The registry has eleven names:(.*?)compares them", t, re.S)[1]) == set(available_models()) and len(available_models()) == 11; assert names(re.search(r"\(([^()]*?), see\s+\[Third-party models\]", t)[1]) == EXTERNAL; c=t.split("\n## CLI",1)[1]; run=subprocess.run(["bash", "-c", re.search(r"```bash\n(.*?)```", c, re.S)[1]], capture_output=True, text=True).stdout; assert run == re.search(r"```text\n(.*?)```", c, re.S)[1], run' && pytest -q tests/test_docs.py
 see: 05-api-reference.md, 07-credits-and-license.md
 -->
 
@@ -171,6 +171,16 @@ The times change with the machine and its load. The measurement ran in a source 
 ```bash
 text2tashkeel "الحمد لله رب العالمين"          # default model
 echo "محمد رسول الله" | text2tashkeel
+```
+
+```text
+الحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ
+مُحَمَّدٌ رَسُولُ اللَّهِ
+```
+
+The command reads a file from standard input, one line at a time:
+
+```bash
 text2tashkeel -m rawi-v2-int8 < input.txt > output.txt
 ```
 

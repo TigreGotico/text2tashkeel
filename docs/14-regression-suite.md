@@ -97,7 +97,7 @@ Each metric has a `value` and a `ci95`: the 2.5 and 97.5 percentiles of 1,000 bo
 | `text2tashkeel` | The package version. |
 | `counts` | The totals of each column. |
 | `variants` | For each metric, `case_ending`, `no_mark_class` and `sukun_equals_no_mark`. |
-| `speed` | The box label from the environment variable `BENCH_BOX` (else the host name) and the CPU model, `onnxruntime_threads`, the number of threads in the process (`process_threads`), then the median and 90th percentile of the time for one sentence in milliseconds, and letters for each second. |
+| `speed` | The box label from the environment variable `BENCH_BOX` (else the host name; set `BENCH_BOX` before you commit a result file) and the CPU model, `onnxruntime_threads`, the number of threads in the process (`process_threads`), then the median and 90th percentile of the time for one sentence in milliseconds, and letters for each second. |
 | `confusion` | For each letter of an aligned sentence, one count under `gold marks > predicted marks`, for example `none > sukun`. `all` holds each letter. `alef_before_lam` holds the bare alef at the start of a word before a lam, where sets differ on the fatha of the article. |
 | `columns`, `sentences` | The counts of each sentence, for a paired comparison. |
 
@@ -116,7 +116,7 @@ The tables of [Models and benchmarks](08-models-and-benchmarks.md) and of the [b
 This command scores each registry name on each listed set, with one thread, at the lowest priority:
 
 ```bash
-OMP_NUM_THREADS=1 BENCH_BOX=laptop CAP_TIME=86400 nice -n 19 ~/AgentWorkspaces/tools/cap python benchmarks/suite.py run --set all --model all --out benchmarks/results/
+OMP_NUM_THREADS=1 BENCH_BOX=laptop nice -n 19 python benchmarks/suite.py run --set all --model all --out benchmarks/results/
 ```
 
 The scorer sets one onnxruntime thread for each model and keeps the main thread on one CPU. `catt-ed-int8` scores the first 100 sentences of each set.

@@ -4,7 +4,7 @@
 covers: the Arabic and machine-learning terms of the docs
 source: text
 generated: no
-verify: pytest -q tests/test_docs.py
+verify: python -c 'import json, re; t=open("docs/06-glossary.md", encoding="utf-8").read().split("\n-" + "->\n", 1)[1]; n=len(json.load(open("text2tashkeel/models/rawi_ensemble.int8.contract.json"))["classes"]); assert re.findall(r"and (\d+) for the rawi", t) == [str(n)], n; from text2tashkeel import BUNDLED, DEFAULT_MODEL; assert "ships as INT8" in t and DEFAULT_MODEL in BUNDLED' && pytest -q tests/test_docs.py
 see: index.md
 -->
 
@@ -109,15 +109,16 @@ without PyTorch.
 on CPU, or on GPU with the right provider.
 
 **Quantization (dynamic INT8)**: storing weights as 8-bit integers instead
-of 32-bit floats to shrink the model by about 4 times. Whether it costs
-accuracy is architecture-dependent: lossless for the attention-free rawi
-models, so the default ships as INT8, but lossy for `bilstm`'s attention
-(see [§4.4](04-inference-pipeline.md#int8)).
+of 32-bit floats to shrink the model by about 4 times. The accuracy cost
+depends on the architecture. The rawi networks have no attention, and INT8
+changes their scores very little, so the default ships as INT8. `bilstm` has
+attention layers, and they lose accuracy
+(see [§4.4](04-inference-pipeline.md#44-int8)).
 
 **Padding / `<PAD>`**: filler tokens used to make sequences equal length
 for batching. These are harmful here, because the encoders are unmasked
 (the bidirectional LSTM, and `bilstm`'s attention). See
-[batching](04-inference-pipeline.md#batching).
+[batching](04-inference-pipeline.md#43-batching-read-this-before-you-try-to-speed-it-up).
 
 **DER (Diacritic Error Rate)**: fraction of base characters given the
 wrong mark. Lower is better.

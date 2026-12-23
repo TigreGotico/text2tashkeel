@@ -145,7 +145,7 @@ diacritizer runs before the speech synthesizer:
   strict DER of `rawi-v2-int8` is within 0.05 points of `rawi-v2`, the only
   model with both forms in the registry.
   The attention layers of `bilstm` lose accuracy under INT8
-  ([§4.4](04-inference-pipeline.md#int8)).
+  ([§4.4](04-inference-pipeline.md#44-int8)).
 - onnxruntime only, no torch, in the wheel: it works offline.
 
 The small network has a cost. On each regression set outside the rawi
@@ -156,7 +156,7 @@ training corpus, `barq` and `rawi-fasih` have a lower strict DER than
 
 | | Label set | Architecture | Property |
 |---|---|---|---|
-| rawi | NFD, 75 classes, restores hamza and dagger alef | BiLSTM; rawi-v3 adds a second head | wider task, where and which split, INT8 with no measurable loss |
+| rawi | NFD, 75 classes, restores hamza and dagger alef | BiLSTM; rawi-v3 adds a second head | wider task, where and which split, INT8 with a small loss |
 | `bilstm` | 15 classes | BiLSTM with Bahdanau attention | attention; INT8 loses accuracy |
 | `libtashkeel` | 15 targets | character and hint encoder | takes partial marks as hints |
 | CATT | standard tashkeel | character transformer (encoder-only or encoder-decoder) with character-BERT pretraining | larger and slower |

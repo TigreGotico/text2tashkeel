@@ -40,7 +40,7 @@ pytest -q tests
 
 ## Pitfalls
 
-- Give one sentence to each call. The models do not support padded batches; [Inference pipeline](04-inference-pipeline.md#batching) tells why.
+- Give one sentence to each call. The models do not support padded batches; [Inference pipeline](04-inference-pipeline.md#43-batching-read-this-before-you-try-to-speed-it-up) tells why.
 - Two caches hold the model files: the Hugging Face cache (`HF_HOME`) for the `hf` names, and `~/.cache/text2tashkeel/` for `rawi-fasih` and `barq`. A file in your own cache hides a download failure that a clean CI runner sees. A test run with a private or empty `HF_HOME` downloads each `hf` model again, and fails with no network.
 - `bilstm` is not in the wheel. It needs the `hf` extra.
 - No WikiNews or Tanzil sentence text goes into the repository, the docs, an issue or a pull request: give scores and counts only. Their licences do not permit a copy here. The scorer downloads these sets at a pinned address.

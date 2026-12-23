@@ -4,11 +4,11 @@
 covers: every public name of text2tashkeel (__all__), the Diacritizer flags, logits and decode, register_model arch values, the CLI flags
 source: text2tashkeel/__init__.py, text2tashkeel/orthography.py, text2tashkeel/_registry.py, text2tashkeel/waqf.py, text2tashkeel/__main__.py
 generated: no; the `# 'value'` comments of the python blocks run in tests/test_docs.py
-verify: pytest -q tests/test_docs.py; python -m text2tashkeel --help
+verify: python -c 'import re, text2tashkeel as tt; from text2tashkeel.__main__ import main; import subprocess, sys; t=open("docs/05-api-reference.md", encoding="utf-8").read().split("\n-" + "->\n", 1)[1]; miss=[n for n in tt.__all__ if n != "__version__" and not re.search(r"\b%s\b" % n, t)]; assert not miss, miss; assert all(hasattr(tt, n) for n in re.findall(r"^## `(\w+)", t, re.M)) and all(hasattr(tt.Diacritizer, n) for n in re.findall(r"^### `\.(\w+)", t, re.M)); h=subprocess.run([sys.executable, "-m", "text2tashkeel", "--help"], capture_output=True, text=True).stdout; f=lambda s: set(re.findall(r"(?<![\w-])--[a-z]+", s)); assert f(t.split("\n## CLI",1)[1]) == f(h), f(h)' && pytest -q tests/test_docs.py
 see: 04-inference-pipeline.md, 08-models-and-benchmarks.md, 12-install-models-cli.md
 -->
 
-The public names are the names in `text2tashkeel.__all__`: `Diacritizer`, `diacritize`, `available_models`, `register_model`, `pausal`, `ORTHOGRAPHIC_MARKS`, `source_marks`, `allowed_classes`, `pinned_class`, `project_class`, `DEFAULT_MODEL`, `BUNDLED`, `EXTERNAL`, `UNCONSTRAINED` and `__version__`. A module with a leading underscore (`text2tashkeel._registry` and the others) is private and can change.
+The public names are the names in `text2tashkeel.__all__`: `Diacritizer`, `diacritize`, `available_models`, `register_model`, `is_cached`, `Text2TashkeelError`, `ModelDownloadError`, `ModelLoadError`, `pausal`, `ORTHOGRAPHIC_MARKS`, `source_marks`, `allowed_classes`, `pinned_class`, `project_class`, `DEFAULT_MODEL`, `BUNDLED`, `EXTERNAL`, `UNCONSTRAINED` and `__version__`. A module with a leading underscore (`text2tashkeel._registry` and the others) is private and can change.
 
 ## Model names
 
@@ -58,7 +58,7 @@ Diacritizer(allow_restoration=True).diacritize("اكرم محمد ابراهيم
 
 ### `.diacritize(text: str) -> str`
 
-Returns *text* with the predicted marks, NFC-normalized. With `waqf=True`, it applies `pausal` to the result. `d(text)` is the same call. Give one sentence for each call: [Inference pipeline](04-inference-pipeline.md#batching) tells why.
+Returns *text* with the predicted marks, NFC-normalized. With `waqf=True`, it applies `pausal` to the result. `d(text)` is the same call. Give one sentence for each call: [Inference pipeline](04-inference-pipeline.md#43-batching-read-this-before-you-try-to-speed-it-up) tells why.
 
 ### `.logits(text: str)`
 
@@ -70,7 +70,7 @@ Returns `(bare, logits, classes)`:
 
 `rawi-ensemble`, `rawi-v3-int8`, `rawi-v2` and `rawi-v2-int8` support it. An other model raises `NotImplementedError`. `rawi-fasih` raises `NotImplementedError` too: its ONNX file has no `gated_logits` output.
 
-For `rawi-ensemble` and `rawi-v3-int8`, the rows are the value-head logits with the gate in class 0. Where the gate puts no mark, class 0 is `v0 + relu(max - v0 + 1)`, so the argmax of the row is class 0. The other classes keep their scores; the rows are not normalized. [Inference pipeline](04-inference-pipeline.md#gate) gives the gate of each model.
+For `rawi-ensemble` and `rawi-v3-int8`, the rows are the value-head logits with the gate in class 0. Where the gate puts no mark, class 0 is `v0 + relu(max - v0 + 1)`, so the argmax of the row is class 0. The other classes keep their scores; the rows are not normalized. [Inference pipeline](04-inference-pipeline.md#the-gate-in-the-logits) gives the gate of each model.
 
 The masked argmax gives the class of each character:
 

@@ -19,7 +19,7 @@ The set × model tables of [`docs/08-models-and-benchmarks.md`](../docs/08-model
 ## Run the full grid on one CPU
 
 ```bash
-OMP_NUM_THREADS=1 BENCH_BOX=laptop CAP_TIME=86400 nice -n 19 ~/AgentWorkspaces/tools/cap python benchmarks/suite.py run --set all --model all --out benchmarks/results/
+OMP_NUM_THREADS=1 BENCH_BOX=laptop nice -n 19 python benchmarks/suite.py run --set all --model all --out benchmarks/results/
 ```
 
 The command scores the 11 registry names on the 9 listed sets, with one onnxruntime thread and the main thread on one CPU. `catt-ed-int8` scores the first 100 sentences of each set.

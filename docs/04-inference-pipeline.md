@@ -53,7 +53,7 @@ lowest class id. The result is a class from `allowed_classes`, so a written
 hamza or madda stays in the output. A mark set that no class spells, such as
 a hamza above and a hamza below on one letter, keeps the model's class.
 
-### The gate in the logits {#gate}
+### The gate in the logits
 
 Both gated models give `.logits()` rows in which the gate is in class 0.
 `rawi-ensemble` reads the `gated_logits` output of the stitched file: the
@@ -88,7 +88,7 @@ math in ONNX, which is portable to C++, Rust, browsers, and mobile, and
 keeping the text bookkeeping in the host language, is a deliberate design
 choice.
 
-## 4.3 Batching: read this before you try to speed it up {#batching}
+## 4.3 Batching: read this before you try to speed it up
 
 It is tempting to pad many sentences to a common length and run them as one
 `(batch, seq)` tensor. Do not do this. The encoders are unmasked. The
@@ -107,7 +107,7 @@ The rule:
 See [`examples/05_batch_safely.py`](../examples/05_batch_safely.py) for the
 safe pattern.
 
-## 4.4 INT8 {#int8}
+## 4.4 INT8
 
 The three models in the wheel are INT8: `rawi-ensemble`, `rawi-v2-int8` and `rawi-v3-int8`. INT8 keeps the weights as 8-bit integers, not 32-bit floats. The files are about 4 times smaller. Dynamic quantization makes them.
 
@@ -119,7 +119,7 @@ Diacritizer()                  # rawi-ensemble, INT8, the default
 Diacritizer("rawi-v2-int8")    # one INT8 network, the smallest file
 ```
 
-## 4.5 Metrics {#metrics}
+## 4.5 Metrics
 
 The scores use these metrics (lower is better):
 

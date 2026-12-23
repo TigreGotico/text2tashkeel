@@ -102,7 +102,7 @@ Each set is a regression set. The column "In rawi training" tells if the rawi tr
 | `clartts-test-clean` | 66 | no | 9.24 | 9.75 | 5.97 | 12.31 | 7.84 | 6.76 | `bilstm` |
 | `ours-test-sample` | 10,257 | yes | 2.60 | 2.85 | 6.11 | 8.79 | 2.67 | 3.62 | `rawi-ensemble` |
 
-Each cell: text2tashkeel 1.3.0a1, box `homelab-200`. n is the number of sentences scored.
+Each cell: text2tashkeel 1.3.0a1, box `server`. n is the number of sentences scored.
 
 The values are strict DER in percent. `python benchmarks/suite.py table --metric der` prints this table from `benchmarks/results/`. The [benchmark report](10-benchmark-report.md) also gives the sukun-free DER. `barq` has a lower strict DER than `rawi-ensemble` on each set except `ours-test-sample`.
 
