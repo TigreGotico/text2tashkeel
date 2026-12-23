@@ -1,5 +1,14 @@
 # Changelog
 
+## [6.1.0a2](https://github.com/TigreGotico/text2tashkeel/tree/6.1.0a2) (2026-12-23)
+
+[Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/6.1.0a1...6.1.0a2)
+
+**Merged pull requests:**
+
+- docs: generated language table, leader languages first [\#109](https://github.com/TigreGotico/text2tashkeel/pull/109) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+- fix\(waqf\): pause tanwin fath written on the alif or alif maqsura [\#106](https://github.com/TigreGotico/text2tashkeel/pull/106) ([RdyhALzbydy](https://github.com/RdyhALzbydy))
+
 ## [6.1.0a1](https://github.com/TigreGotico/text2tashkeel/tree/6.1.0a1) (2026-12-07)
 
 [Full Changelog](https://github.com/TigreGotico/text2tashkeel/compare/6.0.0a1...6.1.0a1)
