@@ -1,41 +1,33 @@
-"""text2tashkeel — tiny standalone Arabic diacritizer (tashkeel).
+"""text2tashkeel: adds the missing vowel marks (tashkeel) to Arabic text.
 
-Adds the missing vowel marks to Arabic text. Pure onnxruntime + numpy — no
-torch, no network. A model picker over interchangeable models: singles (rawi-v2,
-bilstm, rawi, libtashkeel, + INT8 variants) and gated ensembles named
-`gate(+gate)+value` (e.g. rawi-v2+rawi, bilstm+libtashkeel+rawi).
+Pure onnxruntime and numpy. `available_models()` lists the models; every model
+adds marks to the same base letters.
 
-    >>> from text2tashkeel import Diacritizer, available_models
-    >>> Diacritizer().diacritize("بسم الله الرحمن الرحيم")  # default rawi-ensemble (2.04% DER)
-    'بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ'
-    >>> Diacritizer("rawi-v2-int8").diacritize("بسم الله الرحمن الرحيم")  # lean single model
+    >>> from text2tashkeel import Diacritizer
+    >>> Diacritizer().diacritize("بسم الله الرحمن الرحيم")
     'بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ'
 
-Every model adds marks to the *same* base letters; they differ in which marks
-they predict, and in accuracy / latency / size. See docs/10 for the full
-benchmark report and docs/ for the linguistics and architecture.
-
-Model and architecture credits: see docs/07-credits-and-license.md.
+docs/ has the models, their scores and the credits.
 """
 
 from __future__ import annotations
 
-from functools import lru_cache
+import functools as _functools
 
-from ._models import (
-    DEFAULT_MODEL, BUNDLED, available_models, build_backend, register_model,
+from . import _registry
+from ._registry import (
+    DEFAULT_MODEL, BUNDLED, EXTERNAL, UNCONSTRAINED, available_models, is_cached, register_model,
 )
+from .errors import ModelDownloadError, ModelLoadError, Text2TashkeelError
+from .orthography import ORTHOGRAPHIC_MARKS, allowed_classes, pinned_class, project_class, source_marks
+from .waqf import pausal
 from .version import __version__
 
 __all__ = [
-    "Diacritizer", "diacritize", "available_models", "register_model",
-    "DEFAULT_MODEL", "BUNDLED", "__version__",
-    # per-model wrapper classes (syntactic sugar)
-    "Bilstm", "BilstmInt8", "Rawi", "RawiInt8", "RawiV2", "RawiV2Int8", "RawiV3", "RawiV3Int8", "Libtashkeel",
-    "BilstmRawi", "BilstmRawiInt8", "LibtashkeelRawi", "LibtashkeelRawiInt8",
-    "BilstmInt8RawiInt8", "BilstmLibtashkeelRawi", "BilstmLibtashkeelRawiInt8",
-    "RawiV2Rawi", "RawiV2RawiInt8", "RawiV2Int8RawiInt8", "RawiV2RawiV3", "RawiV2Int8RawiV3Int8",
-    "RawiEnsemble",
+    "Diacritizer", "diacritize", "available_models", "register_model", "is_cached",
+    "Text2TashkeelError", "ModelDownloadError", "ModelLoadError",
+    "pausal", "ORTHOGRAPHIC_MARKS", "source_marks", "allowed_classes", "pinned_class", "project_class",
+    "DEFAULT_MODEL", "BUNDLED", "EXTERNAL", "UNCONSTRAINED", "__version__",
 ]
 
 
@@ -43,189 +35,104 @@ class Diacritizer:
     """A reusable diacritizer for one model.
 
     Args:
-        model: a name from `available_models()`
-            (default ``"rawi-ensemble"`` — the flagship, 2.04% DER, single 4.9 MB ONNX).
-        providers: onnxruntime execution providers
-            (default ``["CPUExecutionProvider"]``).
+        model: a name from `available_models()`; default ``DEFAULT_MODEL``.
+        providers: onnxruntime execution providers; default CPU.
+        threads: onnxruntime intra- and inter-op threads, a positive int. With one
+            intra-op thread the output is the same on every run. Default ``None``:
+            ``TT_ORT_THREADS`` when set, else the onnxruntime default.
+        waqf: drop the case and mood endings, which gives the spoken pausal form
+            (see :mod:`text2tashkeel.waqf`). Default off.
+        preserve_orthography: the model may not change a letter that the input
+            spells, for example ⟨آ⟩ to ⟨أ⟩. Default on.
+        respect_existing: the model keeps each mark that the input has. Default on.
+        allow_restoration: the model may add a hamza to a letter that has none
+            (⟨ا⟩ to ⟨أ⟩). Default off, so the output keeps every input letter.
 
-    The onnxruntime session is built lazily on first use, so constructing a
-    ``Diacritizer`` is cheap. Process **one sentence per call** — see
-    docs/04-inference-pipeline.md on why padded batching is unsafe.
+    The three constraints apply to ``rawi-v2``, ``rawi-v2-int8``, ``rawi-ensemble``
+    and ``rawi-fasih``. ``None`` gives the default. A constraint set on a model in
+    ``UNCONSTRAINED`` raises :class:`ValueError`; these models can change a letter.
+
+    The session loads on first use; a constraint set explicitly loads it at once.
+    Give one sentence per call: docs/04-inference-pipeline.md tells why.
     """
 
-    def __init__(self, model: str = DEFAULT_MODEL, providers=None) -> None:
+    def __init__(
+        self,
+        model: str = DEFAULT_MODEL,
+        providers=None,
+        threads: int | None = None,
+        waqf: bool = False,
+        preserve_orthography: bool | None = None,
+        respect_existing: bool | None = None,
+        allow_restoration: bool | None = None,
+    ) -> None:
         if model not in available_models():
             raise ValueError(f"unknown model {model!r}; choose from {available_models()}")
+        if threads is not None and (not isinstance(threads, int) or threads < 1):
+            raise ValueError(f"threads must be a positive int, not {threads!r}")
         self.model = model
+        self.waqf = waqf
+        self.preserve_orthography = preserve_orthography
+        self.respect_existing = respect_existing
+        self.allow_restoration = allow_restoration
         self._providers = providers
+        self._threads = threads
         self._backend = None
+        if (preserve_orthography, respect_existing, allow_restoration) != (None, None, None):
+            # Built now, so a model that ignores a constraint raises here.
+            self._backend = _registry.build_backend(
+                model, providers, threads,
+                preserve_orthography=preserve_orthography,
+                respect_existing=respect_existing,
+                allow_restoration=allow_restoration,
+            )
 
-    @property
-    def backend(self):
+    def _load(self):
+        """The backend, built on first use."""
         if self._backend is None:
-            self._backend = build_backend(self.model, self._providers)
+            self._backend = _registry.build_backend(
+                self.model, self._providers, self._threads,
+                preserve_orthography=self.preserve_orthography,
+                respect_existing=self.respect_existing,
+                allow_restoration=self.allow_restoration,
+            )
         return self._backend
 
+    def logits(self, text: str):
+        """``(bare, logits, classes)``: the NFD text without its marks, a
+        ``[len(bare), n_classes]`` float32 array before the constraints, and the mark
+        string of each class; ``classes[0]`` is no mark. ``logits`` is ``None`` when
+        *bare* is empty. For a gated model (``rawi-ensemble``, ``rawi-v3-int8``),
+        class 0 is above the row maximum where the gate puts no mark.
+        docs/05-api-reference.md gives the contract. ``rawi-v2``, ``rawi-v2-int8``,
+        ``rawi-v3-int8`` and ``rawi-ensemble`` support it."""
+        try:
+            bare, logits = self._load()._logits(text)
+        except NotImplementedError as e:
+            raise NotImplementedError(f"model {self.model!r} {e}") from None
+        return bare, logits, list(self._load().classes)
+
+    def decode(self, bare: str, classes_per_char) -> str:
+        """Recompose *bare* with one class id per character, as the model does."""
+        try:
+            return self._load().decode(bare, classes_per_char)
+        except NotImplementedError as e:
+            raise NotImplementedError(f"model {self.model!r} {e}") from None
+
     def diacritize(self, text: str) -> str:
-        """Return ``text`` with predicted diacritics applied."""
-        return self.backend.diacritize(text)
+        """*text* with the predicted marks."""
+        out = self._load().diacritize(text)
+        return pausal(out) if self.waqf else out
 
     __call__ = diacritize
 
 
-@lru_cache(maxsize=None)
+@_functools.cache
 def _default(model: str) -> Diacritizer:
     return Diacritizer(model)
 
 
-def diacritize(text: str, model: str = DEFAULT_MODEL) -> str:
-    """Diacritize using a shared default model (convenience wrapper)."""
-    return _default(model).diacritize(text)
-
-
-# ── Per-model wrapper classes ───────────────────────────────────────────────
-# Thin Diacritizer subclasses that fix the model name — pure syntactic sugar so
-# `BilstmLibtashkeelRawi()` reads/ autocompletes. Gated-ensemble names spell out
-# the combo: `gate(+gate)+value`, last model = value. Numbers are in docs/08.
-
-# singles
-class Bilstm(Diacritizer):
-    """BiLSTM + Bahdanau attention. Best single — DER 4.95%, ~188 sent/s, 18 MB."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("bilstm", providers)
-
-
-class BilstmInt8(Diacritizer):
-    """INT8-quantized bilstm — lossy (DER 12.89%); attention is quant-sensitive."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("bilstm-int8", providers)
-
-
-class Rawi(Diacritizer):
-    """TigreGotico rawi (V1). Fastest (~437 sent/s) but over-marks alone
-    (DER 18.49%); shines as an ensemble value model. See docs/09 §9.5."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("rawi", providers)
-
-
-class RawiInt8(Diacritizer):
-    """INT8 rawi — essentially lossless (no attention), ~2.5 MB."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("rawi-int8", providers)
-
-
-class RawiV2(Diacritizer):
-    """TigreGotico rawi V2 — same BiLSTM, retrained with the V1 over-marking
-    bug fixed (pad with -100, default ignore_index). Usable standalone."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("rawi-v2", providers)
-
-
-class RawiV2Int8(Diacritizer):
-    """INT8 rawi V2 — lossless (no attention), ~2.5 MB."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("rawi-v2-int8", providers)
-
-
-class RawiV3(Diacritizer):
-    """rawi V3 — two-head gated model (presence head decides WHERE, value head
-    WHICH, in one network). The ensemble, internalized. See docs/09 §9.11."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("rawi-v3", providers)
-
-
-class RawiV3Int8(Diacritizer):
-    """INT8 rawi V3 — lossless (no attention), ~2.5 MB."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("rawi-v3-int8", providers)
-
-
-class Libtashkeel(Diacritizer):
-    """mush42/libtashkeel char+hint encoder. Smallest good single — DER 6.89%."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("libtashkeel", providers)
-
-
-# gated ensembles (gate decides WHERE, value decides WHICH mark)
-class BilstmRawi(Diacritizer):
-    """Gate bilstm → value rawi. DER 4.38%."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("bilstm+rawi", providers)
-
-
-class BilstmRawiInt8(Diacritizer):
-    """Gate bilstm → value rawi-int8 (smaller, lossless value)."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("bilstm+rawi-int8", providers)
-
-
-class LibtashkeelRawi(Diacritizer):
-    """Gate libtashkeel → value rawi. DER 4.12%."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("libtashkeel+rawi", providers)
-
-
-class LibtashkeelRawiInt8(Diacritizer):
-    """Gate libtashkeel → value rawi-int8."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("libtashkeel+rawi-int8", providers)
-
-
-class BilstmInt8RawiInt8(Diacritizer):
-    """Fully-int8 2-model ensemble: gate bilstm-int8 → value rawi-int8."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("bilstm-int8+rawi-int8", providers)
-
-
-class BilstmLibtashkeelRawi(Diacritizer):
-    """Best accuracy: gate (bilstm OR libtashkeel) → value rawi. DER 3.99%,
-    ~12 sent/s (3 models). See docs/09."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("bilstm+libtashkeel+rawi", providers)
-
-
-class BilstmLibtashkeelRawiInt8(Diacritizer):
-    """Best accuracy with the lossless int8 value — matches the fp32 best at a
-    smaller footprint. Gate (bilstm OR libtashkeel) → value rawi-int8."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("bilstm+libtashkeel+rawi-int8", providers)
-
-
-class RawiV2Rawi(Diacritizer):
-    """Most accurate: rawi-v2 gates WHERE, rawi-v1 picks WHICH mark. DER 2.19%
-    (full test), ~2 ms. Beats rawi-v2 alone. See docs/09 §9.11."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("rawi-v2+rawi", providers)
-
-
-class RawiV2RawiInt8(Diacritizer):
-    """Same combo with the lossless int8 value (rawi-int8). DER 2.20%, smaller."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("rawi-v2+rawi-int8", providers)
-
-
-class RawiV2Int8RawiInt8(Diacritizer):
-    """Fully-int8 top-tier combo (gate rawi-v2-int8, value rawi-int8) — ~5 MB,
-    smallest of the most-accurate options."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("rawi-v2-int8+rawi-int8", providers)
-
-
-class RawiV2RawiV3(Diacritizer):
-    """Flagship: rawi-v2 gates WHERE, rawi-v3's value head supplies WHICH (best
-    DER*). Ships as a single stitched ONNX (TigreGotico/rawi-ensemble)."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("rawi-v2+rawi-v3", providers)
-
-
-class RawiV2Int8RawiV3Int8(Diacritizer):
-    """Flagship, fully int8 (~5 MB stitched)."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("rawi-v2-int8+rawi-v3-int8", providers)
-
-
-class RawiEnsemble(Diacritizer):
-    """The flagship (default): rawi-v2+rawi-v3 as a single stitched ONNX — one
-    session.run, 4.9 MB, DER 2.04%. Same output as RawiV2Int8RawiV3Int8()."""
-    def __init__(self, providers=None) -> None:
-        super().__init__("rawi-ensemble", providers)
+def diacritize(text: str, model: str = DEFAULT_MODEL, waqf: bool = False) -> str:
+    """*text* with the marks of a shared *model*; *waqf* as in :class:`Diacritizer`."""
+    out = _default(model).diacritize(text)
+    return pausal(out) if waqf else out

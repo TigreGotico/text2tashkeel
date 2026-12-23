@@ -1,0 +1,449 @@
+{
+ "sentence": "ذهب الولد الى المدرسة",
+ "machine": {
+  "cpu": "11th Gen Intel(R) Core(TM) i9-11900H @ 2.50GHz",
+  "cores": 16,
+  "python": "3.14.6",
+  "onnxruntime": "1.32.0"
+ },
+ "text2tashkeel_commit": "83d58755dbcc39f5924f9a2fdc7ca7e48ac2bbfd",
+ "runs_per_model": 3,
+ "skipped": {},
+ "models": [
+  {
+   "model": "rawi-ensemble",
+   "bundled": true,
+   "files": [
+    {
+     "file": "rawi_ensemble.int8.onnx",
+     "bytes": 4942235,
+     "from": "repo"
+    },
+    {
+     "file": "rawi_v2.vocab.json",
+     "bytes": 3334,
+     "from": "repo"
+    }
+   ],
+   "bytes": 4945569,
+   "import_s_median": 0.14009415401960723,
+   "first_call_s_median": 0.018169913993915543,
+   "second_call_s_median": 0.0010186409926973283,
+   "runs": [
+    {
+     "import_s": 0.09142765699652955,
+     "first_call_s": 0.08263225699192844,
+     "second_call_s": 0.0009978600137401372,
+     "load_1min": 3.22
+    },
+    {
+     "import_s": 0.14570008701412007,
+     "first_call_s": 0.01682427999912761,
+     "second_call_s": 0.0011304799991194159,
+     "load_1min": 3.22
+    },
+    {
+     "import_s": 0.14009415401960723,
+     "first_call_s": 0.018169913993915543,
+     "second_call_s": 0.0010186409926973283,
+     "load_1min": 3.22
+    }
+   ]
+  },
+  {
+   "model": "rawi-v2",
+   "bundled": false,
+   "files": [
+    {
+     "file": "rawi_v2.onnx",
+     "bytes": 9749239,
+     "from": "repo"
+    },
+    {
+     "file": "rawi_v2.vocab.json",
+     "bytes": 3334,
+     "from": "repo"
+    }
+   ],
+   "bytes": 9752573,
+   "import_s_median": 0.13610500301001593,
+   "first_call_s_median": 0.0215712689969223,
+   "second_call_s_median": 0.0008191819943021983,
+   "runs": [
+    {
+     "import_s": 0.1339432419918012,
+     "first_call_s": 0.022440596017986536,
+     "second_call_s": 0.0008779229829087853,
+     "load_1min": 3.2
+    },
+    {
+     "import_s": 0.13610500301001593,
+     "first_call_s": 0.0215712689969223,
+     "second_call_s": 0.0008191819943021983,
+     "load_1min": 3.2
+    },
+    {
+     "import_s": 0.13817135099088773,
+     "first_call_s": 0.01896987101645209,
+     "second_call_s": 0.0006377380050253123,
+     "load_1min": 3.2
+    }
+   ]
+  },
+  {
+   "model": "rawi-v2-int8",
+   "bundled": true,
+   "files": [
+    {
+     "file": "rawi_v2.int8.onnx",
+     "bytes": 2469528,
+     "from": "repo"
+    },
+    {
+     "file": "rawi_v2.vocab.json",
+     "bytes": 3334,
+     "from": "repo"
+    }
+   ],
+   "bytes": 2472862,
+   "import_s_median": 0.15717709800810553,
+   "first_call_s_median": 0.011613017006311566,
+   "second_call_s_median": 0.0008807970152702183,
+   "runs": [
+    {
+     "import_s": 0.15717709800810553,
+     "first_call_s": 0.011192587990080938,
+     "second_call_s": 0.0008807970152702183,
+     "load_1min": 3.2
+    },
+    {
+     "import_s": 0.1487783810007386,
+     "first_call_s": 0.12585231001139618,
+     "second_call_s": 0.0010911269928328693,
+     "load_1min": 3.2
+    },
+    {
+     "import_s": 0.18810021699755453,
+     "first_call_s": 0.011613017006311566,
+     "second_call_s": 0.0006646719994023442,
+     "load_1min": 3.2
+    }
+   ]
+  },
+  {
+   "model": "rawi-v3-int8",
+   "bundled": true,
+   "files": [
+    {
+     "file": "rawi_v3.int8.onnx",
+     "bytes": 2471512,
+     "from": "repo"
+    },
+    {
+     "file": "rawi_v2.vocab.json",
+     "bytes": 3334,
+     "from": "repo"
+    }
+   ],
+   "bytes": 2474846,
+   "import_s_median": 0.13632842598599382,
+   "first_call_s_median": 0.011337982024997473,
+   "second_call_s_median": 0.0005459419917315245,
+   "runs": [
+    {
+     "import_s": 0.1298935770173557,
+     "first_call_s": 0.012179513985756785,
+     "second_call_s": 0.0005710870027542114,
+     "load_1min": 3.2
+    },
+    {
+     "import_s": 0.16054306097794324,
+     "first_call_s": 0.0095238650101237,
+     "second_call_s": 0.0004711090005002916,
+     "load_1min": 3.2
+    },
+    {
+     "import_s": 0.13632842598599382,
+     "first_call_s": 0.011337982024997473,
+     "second_call_s": 0.0005459419917315245,
+     "load_1min": 3.2
+    }
+   ]
+  },
+  {
+   "model": "bilstm",
+   "bundled": false,
+   "files": [
+    {
+     "file": "bilstm.onnx",
+     "bytes": 17943085,
+     "from": "repo"
+    }
+   ],
+   "bytes": 17943085,
+   "import_s_median": 0.14100223599234596,
+   "first_call_s_median": 0.03767397199408151,
+   "second_call_s_median": 0.0015242089866660535,
+   "runs": [
+    {
+     "import_s": 0.14127306701266207,
+     "first_call_s": 0.03583724200143479,
+     "second_call_s": 0.0015242089866660535,
+     "load_1min": 3.2
+    },
+    {
+     "import_s": 0.14100223599234596,
+     "first_call_s": 0.03767397199408151,
+     "second_call_s": 0.0015373310016002506,
+     "load_1min": 3.2
+    },
+    {
+     "import_s": 0.1321485349908471,
+     "first_call_s": 0.0765662030025851,
+     "second_call_s": 0.001043944008415565,
+     "load_1min": 3.2
+    }
+   ]
+  },
+  {
+   "model": "libtashkeel",
+   "bundled": false,
+   "files": [
+    {
+     "file": "libtashkeel.onnx",
+     "bytes": 4788213,
+     "from": "repo"
+    },
+    {
+     "file": "libtashkeel.maps.json",
+     "bytes": 867,
+     "from": "repo"
+    }
+   ],
+   "bytes": 4789080,
+   "import_s_median": 0.14509482501307502,
+   "first_call_s_median": 0.07035707199247554,
+   "second_call_s_median": 0.0017175830143969506,
+   "runs": [
+    {
+     "import_s": 0.15341599599923939,
+     "first_call_s": 0.07035707199247554,
+     "second_call_s": 0.0017157229885924608,
+     "load_1min": 3.2
+    },
+    {
+     "import_s": 0.14509482501307502,
+     "first_call_s": 0.04067945099086501,
+     "second_call_s": 0.0017175830143969506,
+     "load_1min": 3.2
+    },
+    {
+     "import_s": 0.13830600801156834,
+     "first_call_s": 0.0777569490019232,
+     "second_call_s": 0.001748471986502409,
+     "load_1min": 4.22
+    }
+   ]
+  },
+  {
+   "model": "shakkala-int8",
+   "bundled": false,
+   "files": [
+    {
+     "file": "shakkala_v3.int8.onnx",
+     "bytes": 10071814,
+     "from": "hf cache"
+    },
+    {
+     "file": "input_vocab_to_int.json",
+     "bytes": 1261,
+     "from": "hf cache"
+    },
+    {
+     "file": "output_int_to_vocab.json",
+     "bytes": 365,
+     "from": "hf cache"
+    }
+   ],
+   "bytes": 10073440,
+   "import_s_median": 0.16030888599925674,
+   "first_call_s_median": 0.4702934389933944,
+   "second_call_s_median": 0.3086979090003297,
+   "runs": [
+    {
+     "import_s": 0.16030888599925674,
+     "first_call_s": 0.4702934389933944,
+     "second_call_s": 0.3223809380142484,
+     "load_1min": 4.22
+    },
+    {
+     "import_s": 0.18686696898657829,
+     "first_call_s": 0.4234090539976023,
+     "second_call_s": 0.3086979090003297,
+     "load_1min": 4.22
+    },
+    {
+     "import_s": 0.09320157999172807,
+     "first_call_s": 0.4830903770052828,
+     "second_call_s": 0.2843648119887803,
+     "load_1min": 4.21
+    }
+   ]
+  },
+  {
+   "model": "catt-int8",
+   "bundled": false,
+   "files": [
+    {
+     "file": "catt_eo.int8.onnx",
+     "bytes": 21564456,
+     "from": "hf cache"
+    }
+   ],
+   "bytes": 21564456,
+   "import_s_median": 0.15856580500258133,
+   "first_call_s_median": 0.16562804399291053,
+   "second_call_s_median": 0.002071412018267438,
+   "runs": [
+    {
+     "import_s": 0.18678782298229635,
+     "first_call_s": 0.1619842110085301,
+     "second_call_s": 0.0019030919938813895,
+     "load_1min": 4.21
+    },
+    {
+     "import_s": 0.15790124499471858,
+     "first_call_s": 0.16703815199434757,
+     "second_call_s": 0.0022291789937298745,
+     "load_1min": 4.21
+    },
+    {
+     "import_s": 0.15856580500258133,
+     "first_call_s": 0.16562804399291053,
+     "second_call_s": 0.002071412018267438,
+     "load_1min": 4.21
+    }
+   ]
+  },
+  {
+   "model": "catt-ed-int8",
+   "bundled": false,
+   "files": [
+    {
+     "file": "catt_ed_encoder.int8.onnx",
+     "bytes": 11845630,
+     "from": "hf cache"
+    },
+    {
+     "file": "catt_ed_decoder.int8.onnx",
+     "bytes": 15158542,
+     "from": "hf cache"
+    }
+   ],
+   "bytes": 27004172,
+   "import_s_median": 0.15033625098294578,
+   "first_call_s_median": 0.19407079898519441,
+   "second_call_s_median": 0.07363978101057,
+   "runs": [
+    {
+     "import_s": 0.16163774201413617,
+     "first_call_s": 0.1826359249826055,
+     "second_call_s": 0.07363978101057,
+     "load_1min": 3.95
+    },
+    {
+     "import_s": 0.1367128570273053,
+     "first_call_s": 0.19407079898519441,
+     "second_call_s": 0.02396293601486832,
+     "load_1min": 3.95
+    },
+    {
+     "import_s": 0.15033625098294578,
+     "first_call_s": 0.22949652301031165,
+     "second_call_s": 0.08214527601376176,
+     "load_1min": 3.95
+    }
+   ]
+  },
+  {
+   "model": "rawi-fasih",
+   "bundled": false,
+   "files": [
+    {
+     "file": "rawi_fasih.onnx",
+     "bytes": 9752587,
+     "from": "external cache"
+    },
+    {
+     "file": "rawi_v2.vocab.json",
+     "bytes": 3334,
+     "from": "repo"
+    }
+   ],
+   "bytes": 9755921,
+   "import_s_median": 0.15464517401414923,
+   "first_call_s_median": 0.029981699015479535,
+   "second_call_s_median": 0.0009160159970633686,
+   "runs": [
+    {
+     "import_s": 0.1546572009974625,
+     "first_call_s": 0.025574024999514222,
+     "second_call_s": 0.0006356440135277808,
+     "load_1min": 3.95
+    },
+    {
+     "import_s": 0.15306764698470943,
+     "first_call_s": 0.029981699015479535,
+     "second_call_s": 0.0011570289789233357,
+     "load_1min": 3.95
+    },
+    {
+     "import_s": 0.15464517401414923,
+     "first_call_s": 0.031048372999066487,
+     "second_call_s": 0.0009160159970633686,
+     "load_1min": 3.95
+    }
+   ]
+  },
+  {
+   "model": "barq",
+   "bundled": false,
+   "files": [
+    {
+     "file": "libbarq.so",
+     "bytes": 707088,
+     "from": "external cache"
+    },
+    {
+     "file": "barq.tash",
+     "bytes": 5513928,
+     "from": "external cache"
+    }
+   ],
+   "bytes": 6221016,
+   "import_s_median": 0.1964474949927535,
+   "first_call_s_median": 0.06322635398828425,
+   "second_call_s_median": 7.633899804204702e-05,
+   "runs": [
+    {
+     "import_s": 0.1964474949927535,
+     "first_call_s": 0.06349195499205962,
+     "second_call_s": 7.473700679838657e-05,
+     "load_1min": 3.63
+    },
+    {
+     "import_s": 0.22011543298140168,
+     "first_call_s": 0.06018473900621757,
+     "second_call_s": 7.746700430288911e-05,
+     "load_1min": 3.63
+    },
+    {
+     "import_s": 0.19643126102164388,
+     "first_call_s": 0.06322635398828425,
+     "second_call_s": 7.633899804204702e-05,
+     "load_1min": 3.63
+    }
+   ]
+  }
+ ]
+}
